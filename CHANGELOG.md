@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.4 — 2026-12-04
+- Đổi tên hiển thị thành **AI Quản Lý**, **AI Lập Trình**, **AI Kiểm Duyệt** trong bảng trạng thái, hướng dẫn, chi tiết nhiệm vụ, nhãn trả lời và tên webhook.
+- Việt hóa thông báo do Hub tạo, lỗi cấu hình/API, nhật ký khởi động, hướng dẫn kết nối và bản chạy thử. Hiển thị trạng thái hội thoại bằng tiếng Việt.
+- Nhận lệnh bằng tên như `@AI Lập Trình <nội dung>` và `!reply ID AI Kiểm Duyệt <nội dung>`. API nhận tên này trong `target` và `followups[].to`; vẫn nhận cách gọi cũ.
+- Chuẩn hóa tên trước khi kiểm tra người nhận, gồm chữ hoa/thường, dấu Unicode và khoảng trắng, đồng thời giữ kiểm tra không tự giao việc cho chính mình.
+- Giữ nguyên mã nội bộ, khóa xác thực, tên biến môi trường, đường dẫn API và dữ liệu đang có; không cần chuyển đổi hay xóa cơ sở dữ liệu.
+- Tên hồ sơ của các tài khoản bot Discord được quản lý riêng trên Discord; bản cập nhật đổi nhãn của Hub và hướng dẫn đặt đúng ba tên mới.
+
 ## 1.0.3 — 2026-12-04
 - Run three Discord bot identities in one Hub process, using the same Bridge, durable queue and Muse API keys. Preserve the existing single-bot configuration.
 - Add per-agent Discord tokens; allow the old `DISCORD_TOKEN` to remain the Manager token. Reject incomplete or duplicate three-bot configurations without exposing secrets.

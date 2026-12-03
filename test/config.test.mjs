@@ -54,7 +54,7 @@ test('incomplete three-bot configuration fails clearly without exposing a token'
     { DISCORD_02_TOKEN: secret, DISCORD_03_TOKEN: 'reviewer' },
   ]) {
     assert.throws(() => config({ ...base, ...partial }), error => {
-      assert.match(error.message, /Three-bot mode requires/);
+      assert.match(error.message, /Chế độ ba bot yêu cầu/);
       assert.ok(!error.message.includes(secret));
       return true;
     });
@@ -68,7 +68,7 @@ test('duplicate Discord identities are rejected after trimming without exposing 
     { DISCORD_TOKEN: secret, DISCORD_02_TOKEN: 'developer', DISCORD_03_TOKEN: secret },
   ]) {
     assert.throws(() => config({ ...base, ...tokens }), error => {
-      assert.match(error.message, /three distinct Discord bot tokens/);
+      assert.match(error.message, /ba token Discord khác nhau/);
       assert.ok(!error.message.includes(secret));
       return true;
     });
@@ -83,6 +83,6 @@ test('adding Discord bots preserves Hub API keys exactly and keeps existing key 
   assert.equal(cfg.keys['muse-02'], base.MUSE_02_KEY);
   assert.equal(cfg.keys['muse-03'], base.MUSE_03_KEY);
   assert.equal(cfg.port, 9000);
-  assert.throws(() => config({ ...base, MUSE_01_KEY: base.MUSE_02_KEY }), /four distinct keys/);
-  assert.throws(() => config({ ...base, PORT: '0' }), /Invalid PORT/);
+  assert.throws(() => config({ ...base, MUSE_01_KEY: base.MUSE_02_KEY }), /bốn khóa khác nhau/);
+  assert.throws(() => config({ ...base, PORT: '0' }), /PORT không hợp lệ/);
 });

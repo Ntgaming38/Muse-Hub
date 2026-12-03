@@ -1,14 +1,29 @@
 export const AGENTS = Object.freeze({
-  'muse-01': { name: 'Muse 01 | Manager', role: 'manager' },
-  'muse-02': { name: 'Muse 02 | Developer', role: 'developer' },
-  'muse-03': { name: 'Muse 03 | Reviewer', role: 'reviewer' },
+  'muse-01': { name: 'AI Quản Lý', role: 'manager' },
+  'muse-02': { name: 'AI Lập Trình', role: 'developer' },
+  'muse-03': { name: 'AI Kiểm Duyệt', role: 'reviewer' },
 });
+
+const AGENT_ALIASES = new Map([
+  ['all', 'all'],
+  ...Object.entries(AGENTS).flatMap(([id, agent], index) => [
+    [id, id],
+    [`ai_0${index + 1}`, id],
+    [agent.name.normalize('NFC').toLowerCase(), id],
+  ]),
+]);
+
+export function resolveAgentId(value) {
+  if (typeof value !== 'string') return value;
+  const normalized = value.normalize('NFC').trim().replace(/\s+/gu, ' ').toLowerCase();
+  return AGENT_ALIASES.get(normalized) ?? value;
+}
 
 function discordConfig(env) {
   const token = name => {
     const value = env[name];
     if (value === undefined || value === null) return '';
-    if (typeof value !== 'string') throw Error('Discord tokens must be strings.');
+    if (typeof value !== 'string') throw Error('Token Discord phải là chuỗi ký tự.');
     return value.trim();
   };
   const legacy = token('DISCORD_TOKEN');
@@ -18,9 +33,9 @@ function discordConfig(env) {
   if (explicit.some(Boolean)) {
     const tokens = [manager, explicit[1], explicit[2]];
     if (tokens.some(value => !value)) {
-      throw Error('Three-bot mode requires DISCORD_01_TOKEN (or DISCORD_TOKEN), DISCORD_02_TOKEN, and DISCORD_03_TOKEN.');
+      throw Error('Chế độ ba bot yêu cầu DISCORD_01_TOKEN (hoặc DISCORD_TOKEN), DISCORD_02_TOKEN và DISCORD_03_TOKEN.');
     }
-    if (new Set(tokens).size !== 3) throw Error('Three-bot mode requires three distinct Discord bot tokens.');
+    if (new Set(tokens).size !== 3) throw Error('Chế độ ba bot yêu cầu ba token Discord khác nhau.');
     return {
       discordMode: 'multi',
       discordToken: manager,
@@ -38,8 +53,8 @@ function discordConfig(env) {
 export function config(env = process.env) {
   const keys = { owner: env.OWNER_API_KEY, 'muse-01': env.MUSE_01_KEY, 'muse-02': env.MUSE_02_KEY, 'muse-03': env.MUSE_03_KEY };
   const values = Object.values(keys);
-  if (values.some(x => typeof x !== 'string' || x.length < 32) || new Set(values).size !== 4) throw Error('Run npm run init: four distinct keys of at least 32 characters are required.');
+  if (values.some(x => typeof x !== 'string' || x.length < 32) || new Set(values).size !== 4) throw Error('Chạy npm run init: cần bốn khóa khác nhau, mỗi khóa dài ít nhất 32 ký tự.');
   const port = Number(env.PORT || 8787);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid PORT');
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('PORT không hợp lệ');
   return { keys, host: env.HOST || '127.0.0.1', port, dbPath: env.DB_PATH || './data/hub.sqlite', ...discordConfig(env), ownerId: env.DISCORD_OWNER_ID || '', channelId: env.DISCORD_CHANNEL_ID || '', webhookUrl: env.DISCORD_WEBHOOK_URL || '' };
 }

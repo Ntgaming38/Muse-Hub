@@ -188,7 +188,7 @@ test('each Muse result uses its own bot identity while system notices use Manage
   const next = await f.dispatch('A task that will be cancelled');
   f.store.cancel(f.store.discordConversationId(next.id));
   await f.flush();
-  assert.match(f.client('muse-01').sent[1].content, /^\*\*Muse AI Hub System\*\*\n/);
+  assert.match(f.client('muse-01').sent[1].content, /^\*\*Hệ thống Muse AI Hub\*\*\n/);
   assert.equal(f.client('muse-02').sent.length, 1);
   assert.equal(f.client('muse-03').sent.length, 1);
   assert.equal(f.store.outbox().length, 0);
@@ -266,9 +266,9 @@ test('legacy single bot still sends all agent results with visible name prefixes
   await f.flush();
   const messages = f.clients[0].sent;
   assert.equal(messages.length, 3);
-  assert.match(messages[0].content, /^\*\*Muse 01 \| Manager\*\*\n/);
-  assert.match(messages[1].content, /^\*\*Muse 02 \| Developer\*\*\n/);
-  assert.match(messages[2].content, /^\*\*Muse 03 \| Reviewer\*\*\n/);
+  assert.match(messages[0].content, /^\*\*AI Quản Lý\*\*\n/);
+  assert.match(messages[1].content, /^\*\*AI Lập Trình\*\*\n/);
+  assert.match(messages[2].content, /^\*\*AI Kiểm Duyệt\*\*\n/);
   assert.equal(f.store.outbox().length, 0);
 });
 
@@ -279,7 +279,7 @@ test('legacy single bot webhook keeps per-agent names and is cleaned up once', a
   await f.flush();
   assert.equal(f.hooks.length, 1);
   assert.equal(f.hooks[0].sent.length, 1);
-  assert.equal(f.hooks[0].sent[0].username, 'Muse 02 | Developer');
+  assert.equal(f.hooks[0].sent[0].username, 'AI Lập Trình');
   assert.equal(f.hooks[0].sent[0].content, 'Webhook result');
   assert.equal(f.clients[0].sent.length, 0);
   await f.stop();
@@ -299,7 +299,7 @@ test('one failed login closes successful and pending clients without starting a 
 
 test('different tokens resolving to the same bot account fail before any sender loop starts', async t => {
   const f = fixture(t, { sameIdentity: true });
-  await assert.rejects(f.start(), /different Discord bot account/);
+  await assert.rejects(f.start(), /tài khoản bot Discord khác nhau/);
   assert.ok(f.clients.every(client => client.destroyed === 1));
   assert.equal(f.intervals.size, 0);
 });
