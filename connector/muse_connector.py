@@ -4,7 +4,9 @@ import os, sys, json, urllib.request, urllib.error
 from pathlib import Path
 
 def main():
-    config_path = Path.home() / '.config' / 'tcg-muse-hub' / 'agent.json'
+    config_path = Path.home() / '.config' / 'muse-ai-hub' / 'agent.json'
+    if not config_path.exists():
+        config_path = Path.home() / '.config' / 'tcg-muse-hub' / 'agent.json'
     config = json.loads(config_path.read_text()) if config_path.exists() else {}
     base = (os.getenv('MUSE_BRIDGE_URL') or config.get('url', '')).rstrip('/')
     key = os.getenv('MUSE_AGENT_KEY') or config.get('key', '')

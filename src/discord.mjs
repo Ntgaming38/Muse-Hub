@@ -5,7 +5,7 @@ export async function startDiscord(store,cfg) {
   const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMessages,GatewayIntentBits.MessageContent]});
   const webhook=cfg.webhookUrl?new WebhookClient({url:cfg.webhookUrl}):null;
   const send=(channel,content)=>channel.send({content,allowedMentions:{parse:[]}});
-  const names={...Object.fromEntries(Object.entries(AGENTS).map(([k,v])=>[k,v.name])),system:'Hub System'};
+  const names={...Object.fromEntries(Object.entries(AGENTS).map(([k,v])=>[k,v.name])),system:'Muse AI Hub System'};
   let timer,busy=false;
   client.on(Events.MessageCreate,async msg=>{
     if(msg.author.bot||msg.webhookId||msg.author.id!==cfg.ownerId||msg.channelId!==cfg.channelId)return;

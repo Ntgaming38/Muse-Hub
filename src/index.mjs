@@ -5,6 +5,7 @@ const cfg=config(),store=new Store(cfg.dbPath),server=createApi(store,cfg.keys);
 const bridgeOnly=process.argv.includes('--bridge-only');
 try {
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(cfg.port,cfg.host,resolve);});
+  console.log('Muse AI Hub');
   console.log(`Bridge listening on http://${cfg.host}:${cfg.port}`);
   if(!bridgeOnly&&cfg.discordToken){const {startDiscord}=await import('./discord.mjs');stopDiscord=await startDiscord(store,cfg);}else console.log('Bridge only: no Discord connection.');
 }catch(e){console.error('Startup failed:',e.name);server.close();store.close();process.exit(1);}

@@ -1,6 +1,6 @@
 {
-  "name": "tcg-muse-hub",
-  "version": "1.0.0",
+  "name": "muse-ai-hub",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "engines": {"node": ">=22.13.0"},

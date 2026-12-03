@@ -1,6 +1,8 @@
-# TCG Muse Hub v1.0.0
+# Muse AI Hub v1.0.1
 
 Discord Bot độc lập dành cho 3 tài khoản Muse AI. Không phụ thuộc RAPTOR, Gemini API hay Muse2API. Bridge dùng Node.js, HTTP REST và SQLite (WAL). Mỗi Muse giữ key riêng và chủ động kết nối từ VM ra Bridge.
+
+> Dự án hiện có: https://github.com/Ntgaming38/Muse-Hub. Để đổi tên bot đã tạo, cập nhật tên ứng dụng và bot trong Discord Developer Portal; giữ nguyên token và ID.
 
 ## 1. Test local (Windows / Linux)
 
@@ -34,7 +36,7 @@ npm run ctl -- stop ID_NHAN_DUOC
 
 ## 2. Test với Discord thật, bot mới
 
-1. Mở https://discord.com/developers/applications, tạo New Application tên TCG Muse Hub. Vào Bot, tạo token mới và bật Message Content Intent. Không sử dụng token RAPTOR.
+1. Mở https://discord.com/developers/applications, tạo New Application tên Muse AI Hub. Vào Bot, tạo token mới và bật Message Content Intent. Không sử dụng token RAPTOR.
 2. Cài bot vào server riêng hoặc kênh riêng của bạn. Quyền tối thiểu: View Channel, Send Messages; bot không cần Administrator. Trong Discord, bật Developer Mode và Copy User ID của bạn, Copy Channel ID của kênh `muse-team`.
 3. Chạy `npm install` để cài discord.js. Điền `DISCORD_TOKEN`, `DISCORD_OWNER_ID`, `DISCORD_CHANNEL_ID` trong `.env`; để nguyên các key đã sinh. Nếu muốn mỗi Muse xuất hiện với tên webhook riêng, tạo một webhook trong chính kênh đó và điền `DISCORD_WEBHOOK_URL` (tùy chọn, cần giữ bí mật; không dùng webhook thuộc kênh khác). Mặc định bot dùng tiền tố tên Agent, không cần webhook.
 4. Tắt `npm run bridge` nếu còn chạy, rồi chạy `npm start`. Chỉ tài khoản Discord có ID chủ sở hữu được nhập lệnh tại đúng kênh cấu hình. Bot bỏ qua tin nhắn bot/webhook.
@@ -105,15 +107,15 @@ Nếu lỗi: `failed: true` và `text` mô tả lỗi, không followups. Mỗi n
 
 ## 6. Đưa GitHub
 
-Tạo repository trống tên `TCG-Muse-Hub`, rồi chạy trong thư mục dự án (không chạy trong RAPTOR):
+Tạo repository trống tên `Muse-AI-Hub`, rồi chạy trong thư mục dự án (không chạy trong RAPTOR):
 
 ```sh
 git init
 git add .
 git status
-git commit -m "Initial release v1.0.0"
+git commit -m "Initial release"
 git branch -M main
-git remote add origin https://github.com/YOUR_USERNAME/TCG-Muse-Hub.git
+git remote add origin https://github.com/YOUR_USERNAME/Muse-AI-Hub.git
 git push -u origin main
 ```
 
