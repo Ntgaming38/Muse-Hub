@@ -16,7 +16,10 @@ export class Store {
       CREATE TABLE IF NOT EXISTS messages(seq INTEGER PRIMARY KEY AUTOINCREMENT, conversation_id TEXT NOT NULL REFERENCES conversations(id), sender TEXT NOT NULL, body TEXT NOT NULL, created INTEGER NOT NULL, delivered INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id), agent TEXT NOT NULL, sender TEXT NOT NULL, body TEXT NOT NULL, state TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, lease_token TEXT, lease_until INTEGER, created INTEGER NOT NULL, result TEXT);
       CREATE INDEX IF NOT EXISTS tasks_agent ON tasks(agent,state,created);
-      CREATE TABLE IF NOT EXISTS presence(agent TEXT PRIMARY KEY, seen INTEGER NOT NULL);`);
+      CREATE TABLE IF NOT EXISTS presence(agent TEXT PRIMARY KEY, seen INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS discord_feedback(message_id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id), last_state TEXT NOT NULL DEFAULT '');
+      CREATE INDEX IF NOT EXISTS tasks_conversation_state ON tasks(conversation_id,state);
+      CREATE INDEX IF NOT EXISTS discord_feedback_conversation ON discord_feedback(conversation_id);`);
   }
   close() { this.db.close(); }
   q(sql, ...args) { return this.db.prepare(sql).all(...args); }
@@ -86,6 +89,19 @@ export class Store {
   cancel(cid) { return this.tx(()=>{const c=this.one('SELECT state FROM conversations WHERE id=?',cid);assert(c,'Conversation not found',404);if(c.state!=='active')return {state:c.state};this.run("UPDATE conversations SET state='cancelled' WHERE id=?",cid);this.run("UPDATE tasks SET state='cancelled',lease_token=NULL,lease_until=NULL WHERE conversation_id=? AND state IN ('pending','processing')",cid);this.message(cid,'system','Cancelled by owner.');return {state:'cancelled'};}); }
   status() { return this.tx(()=>{this.recover();return Object.keys(AGENTS).map(agent=>({agent,...AGENTS[agent],lastSeen:this.one('SELECT seen FROM presence WHERE agent=?',agent)?.seen??null,counts:Object.fromEntries(this.q('SELECT state,COUNT(*) AS n FROM tasks WHERE agent=? GROUP BY state',agent).map(r=>[r.state,r.n]))}));}); }
   conversation(id) { const c=this.one('SELECT id,state,created FROM conversations WHERE id=?',id);assert(c,'Conversation not found',404);return {...c,messages:this.q('SELECT sender,body AS text,created FROM messages WHERE conversation_id=? ORDER BY seq',id),tasks:this.q('SELECT id,agent,state,attempts FROM tasks WHERE conversation_id=? ORDER BY rowid',id)}; }
-  outbox() { return this.q('SELECT seq,conversation_id,sender,body FROM messages WHERE delivered=0 ORDER BY seq LIMIT 20'); }
+  trackDiscord(cid,messageId) { if(typeof messageId==='string'&&/^\d{17,20}$/.test(messageId))this.run('INSERT OR IGNORE INTO discord_feedback(message_id,conversation_id) VALUES(?,?)',messageId,cid); }
+  discordConversationId(messageId) {
+    if(messageId)return this.one('SELECT conversation_id AS id FROM discord_feedback WHERE message_id=?',messageId)?.id??this.one('SELECT id FROM conversations WHERE source_id=?',messageId)?.id;
+    return this.one('SELECT conversation_id AS id FROM discord_feedback ORDER BY rowid DESC LIMIT 1')?.id??this.one('SELECT id FROM conversations WHERE source_id IS NOT NULL ORDER BY created DESC,rowid DESC LIMIT 1')?.id;
+  }
+  discordFeedback() { return this.tx(()=>{this.recover();return this.q(`WITH states AS (
+    SELECT c.id,CASE WHEN c.state='cancelled' THEN 'cancelled'
+      WHEN EXISTS(SELECT 1 FROM tasks t WHERE t.conversation_id=c.id AND t.state='processing') THEN 'processing'
+      WHEN EXISTS(SELECT 1 FROM tasks t WHERE t.conversation_id=c.id AND t.state='pending') THEN 'pending'
+      WHEN EXISTS(SELECT 1 FROM tasks t WHERE t.conversation_id=c.id AND t.state='failed') THEN 'failed'
+      ELSE 'completed' END AS next_state FROM conversations c WHERE EXISTS(SELECT 1 FROM discord_feedback f WHERE f.conversation_id=c.id)
+    ) SELECT f.message_id,f.last_state,s.next_state FROM discord_feedback f JOIN states s ON s.id=f.conversation_id WHERE f.last_state<>s.next_state ORDER BY f.rowid LIMIT 20`);}); }
+  markDiscordFeedback(messageId,state) { this.run('UPDATE discord_feedback SET last_state=? WHERE message_id=?',state,messageId); }
+  outbox() { return this.q('SELECT m.seq,m.conversation_id,m.sender,m.body,c.source_id FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE m.delivered=0 ORDER BY m.seq LIMIT 20'); }
   delivered(seq) { this.run('UPDATE messages SET delivered=1 WHERE seq=?',seq); }
 }

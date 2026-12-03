@@ -1,4 +1,4 @@
-# Muse AI Hub v1.0.1
+# Muse AI Hub v1.0.2
 
 Discord Bot độc lập dành cho 3 tài khoản Muse AI. Không phụ thuộc RAPTOR, Gemini API hay Muse2API. Bridge dùng Node.js, HTTP REST và SQLite (WAL). Mỗi Muse giữ key riêng và chủ động kết nối từ VM ra Bridge.
 
@@ -37,8 +37,8 @@ npm run ctl -- stop ID_NHAN_DUOC
 ## 2. Test với Discord thật, bot mới
 
 1. Mở https://discord.com/developers/applications, tạo New Application tên Muse AI Hub. Vào Bot, tạo token mới và bật Message Content Intent. Không sử dụng token RAPTOR.
-2. Cài bot vào server riêng hoặc kênh riêng của bạn. Quyền tối thiểu: View Channel, Send Messages; bot không cần Administrator. Trong Discord, bật Developer Mode và Copy User ID của bạn, Copy Channel ID của kênh `muse-team`.
-3. Chạy `npm install` để cài discord.js. Điền `DISCORD_TOKEN`, `DISCORD_OWNER_ID`, `DISCORD_CHANNEL_ID` trong `.env`; để nguyên các key đã sinh. Nếu muốn mỗi Muse xuất hiện với tên webhook riêng, tạo một webhook trong chính kênh đó và điền `DISCORD_WEBHOOK_URL` (tùy chọn, cần giữ bí mật; không dùng webhook thuộc kênh khác). Mặc định bot dùng tiền tố tên Agent, không cần webhook.
+2. Cài bot vào server riêng hoặc kênh riêng của bạn. Quyền tối thiểu: View Channel, Send Messages. Để có giao diện đầy đủ, thêm Read Message History, Add Reactions và Embed Links; bot không cần Administrator. Trong Discord, bật Developer Mode và Copy User ID của bạn, Copy Channel ID của kênh `muse-team`.
+3. Chạy `npm install` để cài discord.js. Điền `DISCORD_TOKEN`, `DISCORD_OWNER_ID`, `DISCORD_CHANNEL_ID` trong `.env`; để nguyên các key đã sinh. Nếu muốn mỗi Muse xuất hiện với tên webhook riêng, tạo một webhook trong chính kênh đó và điền `DISCORD_WEBHOOK_URL` (tùy chọn, cần giữ bí mật; không dùng webhook thuộc kênh khác). Mặc định bot dùng tên Agent in đậm và reply tin nhắn gốc, không cần webhook.
 4. Tắt `npm run bridge` nếu còn chạy, rồi chạy `npm start`. Chỉ tài khoản Discord có ID chủ sở hữu được nhập lệnh tại đúng kênh cấu hình. Bot bỏ qua tin nhắn bot/webhook.
 
 | Tin nhắn Discord | Hành động |
@@ -51,11 +51,12 @@ npm run ctl -- stop ID_NHAN_DUOC
 | `!reply ID muse-02 Sửa lại phần này` | Tiếp tục cùng cuộc hội thoại |
 | `!reply ID all Thay đổi yêu cầu` | Gửi yêu cầu bổ sung cho cả nhóm |
 | `!status` | Heartbeat và số nhiệm vụ |
+| `!show` | Xem việc gần nhất hoặc reply tin nhắn giao việc gốc | 
 | `!show ID` | Trạng thái một cuộc hội thoại |
 | `!stop ID` | Hủy các việc đang chờ và từ chối kết quả đến muộn |
 | `!help` | Hướng dẫn |
 
-ID là UUID mà bot gửi sau khi nhận lệnh. `@muse-01` là cú pháp văn bản của Hub, không phải Discord user mention. Chưa có slash commands, dashboard hay gửi file ở bản này. Tin nhắn mới mặc định tạo cuộc hội thoại mới; dùng !reply để nối ngữ cảnh.
+Từ v1.0.2, bot không gửi thông báo Accepted cho mỗi tin nhắn. Reaction 👀 = chờ nhận, ⏳ = đang xử lý, ✅ = hoàn thành, ❌ = thất bại, 🛑 = đã hủy. Với @all, reaction thể hiện trạng thái tổng của hội thoại. Dùng `!show` để lấy UUID khi cần. Bot trả lời tin nhắn gốc nếu không dùng webhook; với webhook, tên Agent được hiển thị trực tiếp và không có native reply. Nếu thiếu quyền Discord, embed/reply có thể chuyển sang tin nhắn thường; reaction chỉ là phản hồi trực quan best-effort. Bảng lưu trạng thái reaction được tạo tự động trong SQLite, không cần xóa database. `@muse-01` là cú pháp văn bản của Hub, không phải Discord user mention. Chưa có slash commands, dashboard hay gửi file ở bản này. Tin nhắn mới mặc định tạo cuộc hội thoại mới; dùng !reply để nối ngữ cảnh.
 
 ## 3. Kết nối Muse thật
 
