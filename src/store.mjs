@@ -19,7 +19,8 @@ export class Store {
       CREATE TABLE IF NOT EXISTS presence(agent TEXT PRIMARY KEY, seen INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS discord_feedback(message_id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id), last_state TEXT NOT NULL DEFAULT '');
       CREATE INDEX IF NOT EXISTS tasks_conversation_state ON tasks(conversation_id,state);
-      CREATE INDEX IF NOT EXISTS discord_feedback_conversation ON discord_feedback(conversation_id);`);
+      CREATE INDEX IF NOT EXISTS discord_feedback_conversation ON discord_feedback(conversation_id);
+      CREATE INDEX IF NOT EXISTS messages_outbox_sender ON messages(delivered,sender,seq);`);
   }
   close() { this.db.close(); }
   q(sql, ...args) { return this.db.prepare(sql).all(...args); }
@@ -102,6 +103,11 @@ export class Store {
       ELSE 'completed' END AS next_state FROM conversations c WHERE EXISTS(SELECT 1 FROM discord_feedback f WHERE f.conversation_id=c.id)
     ) SELECT f.message_id,f.last_state,s.next_state FROM discord_feedback f JOIN states s ON s.id=f.conversation_id WHERE f.last_state<>s.next_state ORDER BY f.rowid LIMIT 20`);}); }
   markDiscordFeedback(messageId,state) { this.run('UPDATE discord_feedback SET last_state=? WHERE message_id=?',state,messageId); }
-  outbox() { return this.q('SELECT m.seq,m.conversation_id,m.sender,m.body,c.source_id FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE m.delivered=0 ORDER BY m.seq LIMIT 20'); }
+  outbox(sender) {
+    const senders=sender===undefined?null:Array.isArray(sender)?sender:[sender];
+    if(senders?.length===0)return [];
+    const filter=senders?` AND m.sender IN (${senders.map(()=>'?').join(',')})`:'';
+    return this.q(`SELECT m.seq,m.conversation_id,m.sender,m.body,c.source_id FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE m.delivered=0${filter} ORDER BY m.seq LIMIT 20`,...(senders||[]));
+  }
   delivered(seq) { this.run('UPDATE messages SET delivered=1 WHERE seq=?',seq); }
 }

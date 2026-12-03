@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.3 — 2026-12-04
+- Run three Discord bot identities in one Hub process, using the same Bridge, durable queue and Muse API keys. Preserve the existing single-bot configuration.
+- Add per-agent Discord tokens; allow the old `DISCORD_TOKEN` to remain the Manager token. Reject incomplete or duplicate three-bot configurations without exposing secrets.
+- Route real Discord mentions to the corresponding Muse. Keep a single Manager command listener and a single delivery loop to prevent duplicate intake and output.
+- Post each Agent's results through its own bot. Preserve chronological delivery for available bots; retain failed deliveries for retry without blocking other bots behind an unavailable sender.
+- Keep webhook identity support in single-bot mode. In three-bot mode, ignore the webhook and retain a separate label for system messages sent by Manager.
+- Clean up all clients on partial startup failure, await asynchronous disconnects on shutdown, and prevent late callbacks from writing after shutdown.
+- Document Windows migration, role-specific connector instructions, and a four-turn Manager → Developer → Reviewer → Manager test. Actual Muse wake-up hooks remain platform-specific and must be verified for each account.
+- Add configuration, routing, delivery and lifecycle regression tests with simulated Discord clients. Live Discord credentials and Muse hooks still require user-side integration testing.
+
 ## 1.0.2
 - Replace noisy acceptance messages and UUID prefixes with Discord reaction feedback and clean Agent responses.
 - Add Vietnamese embeds for status, help, task detail and cancellation, with plain-text fallback for missing permissions.
