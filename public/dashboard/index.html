@@ -1,9 +1,10 @@
 <!doctype html>
-<html lang="vi">
+<html lang="vi" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0b1020">
+  <meta name="color-scheme" content="dark light">
   <meta name="description" content="Bảng điều khiển Muse AI Hub">
   <title>Muse AI Hub • Dashboard</title>
   <link rel="stylesheet" href="/dashboard/app.css">
@@ -28,12 +29,15 @@
 
   <div id="shell" class="shell" hidden>
     <aside class="sidebar">
-      <div class="brand"><div class="brand-mark">M</div><div><strong>Muse AI Hub</strong><small>Control center</small></div></div>
+      <div class="brand"><div class="brand-mark">M</div><div><strong>Muse AI Hub</strong><small>Control center · v1.2.0</small></div></div>
       <p class="sidebar-label">KHÔNG GIAN LÀM VIỆC</p>
       <nav class="nav" aria-label="Điều hướng">
         <button class="nav-item active" data-page="overview" type="button"><span class="nav-icon">◫</span> Tổng quan</button>
         <button class="nav-item" data-page="tasks" type="button"><span class="nav-icon">▤</span> Nhiệm vụ</button>
         <button class="nav-item" data-page="history" type="button"><span class="nav-icon">◷</span> Lịch sử</button>
+        <button class="nav-item" data-page="analytics" type="button"><span class="nav-icon">▥</span> Phân tích</button>
+        <button class="nav-item" data-page="activity" type="button"><span class="nav-icon">≋</span> Hoạt động</button>
+        <button class="nav-item" data-page="system" type="button"><span class="nav-icon">⚙</span> Hệ thống</button>
       </nav>
       <div class="sidebar-bottom">
         <div class="aside-panel"><span class="pulse-dot"></span><div><strong>Bridge đang hoạt động</strong><small>HTTP API • SQLite • Discord</small></div></div>
@@ -43,12 +47,16 @@
     <div class="workspace">
       <header class="topbar">
         <div><span class="breadcrumb">Muse AI Hub</span> <span class="slash">/</span> <span id="breadcrumb">Tổng quan</span></div>
-        <div class="top-actions"><span class="time" id="lastUpdated">Đang tải...</span><span class="user-chip">● Chủ sở hữu</span></div>
+        <div class="top-actions"><span class="time" id="lastUpdated">Đang tải...</span>
+          <button id="refreshButton" class="top-icon-button" type="button" title="Làm mới dữ liệu" aria-label="Làm mới">⟳</button>
+          <button id="themeButton" class="top-icon-button" type="button" title="Đổi giao diện sáng/tối" aria-label="Đổi giao diện sáng/tối">☀</button>
+          <span class="user-chip">● Chủ sở hữu</span></div>
       </header>
       <main class="content">
         <section id="overviewPage" class="page">
           <div class="hero">
-            <div><span class="eyebrow">DASHBOARD / TỔNG QUAN</span><h1>Chào mừng trở lại <span class="wave">✦</span></h1><p>Toàn bộ đội ngũ AI, nhiệm vụ và hội thoại trong một nơi.</p></div>
+            <div><span class="eyebrow">DASHBOARD / TỔNG QUAN</span><h1>Chào mừng trở lại <span class="wave">✦</span></h1><p>Toàn bộ đội ngũ AI, nhiệm vụ và hội thoại trong một nơi.</p>
+            <div class="hero-meta"><span class="live-dot"></span> Hệ thống đang theo dõi <span>·</span><span id="heroSession">Dữ liệu được cập nhật tự động</span></div></div>
             <button class="btn primary" data-create type="button">＋ Giao nhiệm vụ</button>
           </div>
           <div class="stat-grid">
@@ -59,19 +67,55 @@
           </div>
           <div class="section-heading"><div><h2>Đội ngũ AI</h2><p>Tín hiệu kết nối và trạng thái công việc thực tế</p></div><span class="hint">Tự cập nhật mỗi 12 giây</span></div>
           <div class="agent-grid" id="agents"></div>
+          <div class="operations-grid">
+            <div class="glass-panel">
+              <div class="panel-heading"><div><h2>Nhịp độ công việc</h2><p>Số nhiệm vụ được tạo theo ngày</p></div><button type="button" class="text-button" data-page="analytics">Chi tiết →</button></div>
+              <div id="overviewChart" class="chart-bars" aria-label="Biểu đồ nhiệm vụ theo ngày"></div>
+            </div>
+            <div class="glass-panel">
+              <div class="panel-heading"><div><h2>Cảnh báo vận hành</h2><p>Theo dõi hàng đợi và hoạt động AI</p></div></div>
+              <div id="alerts" class="alert-stack" role="status"></div>
+            </div>
+          </div>
           <div class="section-heading"><div><h2>Nhiệm vụ gần đây</h2><p>Các yêu cầu mới nhất trong hệ thống</p></div><button class="text-button" data-page="tasks" type="button">Xem tất cả →</button></div>
           <div class="table-card"><div class="table-wrap"><table><thead><tr><th>Yêu cầu</th><th>Trạng thái</th><th>Tiến độ</th><th>Thời gian</th><th></th></tr></thead><tbody id="recentRows"></tbody></table></div></div>
         </section>
         <section id="tasksPage" class="page" hidden>
-          <div class="page-heading"><div><span class="eyebrow">QUẢN LÝ CÔNG VIỆC</span><h1>Nhiệm vụ</h1><p>Giao việc, xem tiến độ và xử lý các yêu cầu đang chờ.</p></div><button class="btn primary" data-create type="button">＋ Giao nhiệm vụ</button></div>
-          <div class="toolbar"><label for="taskFilter">Lọc theo trạng thái</label><select id="taskFilter"><option value="all">Tất cả</option><option value="pending">Chờ nhận</option><option value="processing">Đang xử lý</option><option value="completed">Hoàn thành</option><option value="failed">Thất bại</option><option value="cancelled">Đã hủy</option></select></div>
+          <div class="page-heading"><div><span class="eyebrow">QUẢN LÝ CÔNG VIỆC</span><h1>Nhiệm vụ</h1><p>Giao việc, tìm kiếm và xử lý toàn bộ nhiệm vụ của nhóm AI.</p></div><button class="btn primary" data-create type="button">＋ Giao nhiệm vụ</button></div>
+          <div class="toolbar filters">
+            <div class="filter-field grow"><label for="taskSearch">Tìm kiếm</label><input id="taskSearch" type="search" placeholder="Tìm nội dung hoặc ID hội thoại..." maxlength="120" autocomplete="off"></div>
+            <div class="filter-field"><label for="taskFilter">Trạng thái</label><select id="taskFilter"><option value="all">Tất cả</option><option value="pending">Chờ nhận</option><option value="processing">Đang xử lý</option><option value="completed">Hoàn thành</option><option value="failed">Thất bại</option><option value="cancelled">Đã hủy</option></select></div>
+            <div class="filter-field"><label for="agentFilter">AI</label><select id="agentFilter"><option value="all">Tất cả AI</option><option value="AI Quản Lý">AI Quản Lý</option><option value="AI Lập Trình">AI Lập Trình</option><option value="AI Kiểm Duyệt">AI Kiểm Duyệt</option></select></div>
+            <button id="exportButton" type="button" class="btn ghost">↓ Xuất CSV</button>
+          </div>
+          <div class="table-summary"><span id="taskTotal">Đang tải nhiệm vụ...</span><span>Nhấp Chi tiết để xem công việc và giao tiếp</span></div>
           <div class="table-card"><div class="table-wrap"><table><thead><tr><th>Yêu cầu</th><th>Trạng thái</th><th>Tiến độ</th><th>Thời gian</th><th></th></tr></thead><tbody id="taskRows"></tbody></table></div></div>
           <button id="loadMore" class="btn ghost load-more" type="button">Tải thêm hội thoại</button>
         </section>
         <section id="historyPage" class="page" hidden>
-          <div class="page-heading"><div><span class="eyebrow">NHẬT KÝ / LƯU TRỮ</span><h1>Lịch sử hội thoại</h1><p>Xem kết quả đã hoàn thành hoặc yêu cầu thất bại.</p></div></div>
+          <div class="page-heading"><div><span class="eyebrow">NHẬT KÝ / LƯU TRỮ</span><h1>Lịch sử hội thoại</h1><p>Tra cứu hội thoại, những lần chuyển giao và kết quả lưu trữ.</p></div></div>
           <div class="table-card"><div class="table-wrap"><table><thead><tr><th>Yêu cầu</th><th>Trạng thái</th><th>Tiến độ</th><th>Thời gian</th><th></th></tr></thead><tbody id="historyRows"></tbody></table></div></div>
           <button id="historyLoadMore" class="btn ghost load-more" type="button">Tải thêm lịch sử</button>
+          <p class="hint-note">Lịch sử được lưu trong SQLite. Có thể tìm kiếm đầy đủ hơn ở trang Nhiệm vụ.</p>
+        </section>
+        <section id="analyticsPage" class="page" hidden>
+          <div class="page-heading"><div><span class="eyebrow">SỐ LIỆU / THỐNG KÊ</span><h1>Phân tích hoạt động</h1><p>Hiệu suất và khối lượng công việc của nhóm AI.</p></div>
+            <div class="filter-field"><label for="analyticsDays">Khoảng thời gian</label><select id="analyticsDays"><option value="7">7 ngày</option><option value="14">14 ngày</option><option value="30">30 ngày</option></select></div>
+          </div>
+          <div class="analytics-grid">
+            <div class="glass-panel analytics-large"><div class="panel-heading"><div><h2>Xu hướng nhiệm vụ</h2><p>Số nhiệm vụ được tạo mỗi ngày, theo giờ UTC</p></div></div><div id="analyticsChart" class="chart-bars tall" role="img" aria-label="Biểu đồ khối lượng nhiệm vụ"></div></div>
+            <div class="glass-panel"><div class="panel-heading"><div><h2>Phân bố trạng thái</h2><p>Toàn bộ nhiệm vụ</p></div></div><div id="statusDistribution" class="distribution"></div></div>
+          </div>
+          <div class="glass-panel" id="analyticsNotes"><h2>Ghi chú</h2><p>Số liệu được tổng hợp trực tiếp từ cơ sở dữ liệu Hub, không phải mô phỏng.</p></div>
+        </section>
+        <section id="activityPage" class="page" hidden>
+          <div class="page-heading"><div><span class="eyebrow">NHẬT KÝ / THỜI GIAN THỰC</span><h1>Luồng hoạt động</h1><p>Thông điệp gần nhất của chủ sở hữu, ba AI và hệ thống.</p></div><button class="btn ghost" id="activityRefresh" type="button">⟳ Làm mới</button></div>
+          <div id="activityFeed" class="activity-feed"></div>
+        </section>
+        <section id="systemPage" class="page" hidden>
+          <div class="page-heading"><div><span class="eyebrow">CẤU HÌNH / KIỂM TRA</span><h1>Tình trạng hệ thống</h1><p>Thông tin vận hành an toàn — không công khai API key, token Discord hay mật khẩu.</p></div><button class="btn ghost" id="systemRefresh" type="button">⟳ Kiểm tra</button></div>
+          <div id="systemCards" class="system-grid"></div>
+          <div class="glass-panel system-help"><h2>Vận hành an toàn</h2><p>Dashboard dùng phiên đăng nhập quản trị riêng. Nếu chuyển sang Botkeep, hãy dùng HTTPS, lưu SQLite trên ổ đĩa bền vững và chỉ chạy một Hub cùng lúc.</p><p>Trạng thái “có tín hiệu” cho biết connector vừa liên hệ Bridge, không đồng nghĩa Muse đang suy luận. Các chức năng quản trị khóa và token phải thực hiện trong cấu hình máy chủ.</p></div>
         </section>
       </main>
     </div>
@@ -81,6 +125,8 @@
     <form id="createForm" class="modal-form">
       <label for="target">AI nhận nhiệm vụ</label>
       <select id="target" required><option value="AI Quản Lý">AI Quản Lý</option><option value="AI Lập Trình">AI Lập Trình</option><option value="AI Kiểm Duyệt">AI Kiểm Duyệt</option><option value="all">Cả ba AI</option></select>
+      <label for="taskTemplate">Mẫu công việc nhanh</label>
+      <select id="taskTemplate"><option value="">Tự nhập nội dung</option><option value="planning">Lập kế hoạch</option><option value="coding">Viết code / phát triển</option><option value="review">Kiểm duyệt / kiểm thử</option><option value="collaboration">Hợp tác cả nhóm</option></select>
       <label for="taskText">Nội dung công việc</label>
       <textarea id="taskText" rows="5" maxlength="12000" required placeholder="Ví dụ: Kiểm tra và đề xuất cải tiến cho ứng dụng..."></textarea>
       <div class="modal-actions"><button class="btn ghost" data-close type="button">Hủy</button><button class="btn primary" type="submit">Gửi nhiệm vụ →</button></div>
@@ -89,11 +135,13 @@
   <dialog id="detailDialog" class="modal wide">
     <div class="modal-head"><div><span class="eyebrow">CHI TIẾT HỘI THOẠI</span><h2>Tiến trình công việc</h2><p class="mono small" id="detailId"></p></div><button class="icon-button" data-close type="button" aria-label="Đóng">×</button></div>
     <div id="detailMeta" class="detail-meta"></div>
+    <div class="detail-tools"><button type="button" class="btn ghost" id="copyConversationId">⧉ Sao chép ID</button><button type="button" class="btn ghost" id="detailRefresh">⟳ Làm mới chi tiết</button></div>
     <h3 class="minor-heading">Hàng đợi và trạng thái</h3><div id="detailTasks" class="detail-tasks"></div>
     <h3 class="minor-heading">Dòng hội thoại</h3><div id="detailMessages" class="timeline"></div>
     <form id="replyForm" class="modal-form">
       <label for="replyTarget">Giao việc tiếp</label><select id="replyTarget"><option value="AI Quản Lý">AI Quản Lý</option><option value="AI Lập Trình">AI Lập Trình</option><option value="AI Kiểm Duyệt">AI Kiểm Duyệt</option><option value="all">Cả ba AI</option></select>
       <textarea id="replyText" rows="3" maxlength="12000" placeholder="Yêu cầu bổ sung trong hội thoại hiện tại..." required></textarea>
+      <p class="field-hint" id="detailHint">Mỗi hội thoại có giới hạn số lượt chuyển giao để tránh vòng lặp vô hạn.</p>
       <div class="modal-actions"><button id="cancelConversation" class="btn danger" type="button">Hủy nhiệm vụ</button><button class="btn primary" type="submit">Giao tiếp →</button></div>
     </form>
   </dialog>

@@ -1,4 +1,4 @@
-# Muse AI Hub v1.1.1
+# Muse AI Hub v1.2.0
 
 Hub độc lập dành cho 3 tài khoản Muse AI, hỗ trợ một bot dùng chung hoặc ba bot Discord riêng. Cả ba bot chạy trong **một chương trình, một Bridge và một cơ sở dữ liệu** trên PC hoặc VPS; không cần ba VPS. Không phụ thuộc RAPTOR, Gemini API hay Muse2API. Bridge dùng Node.js, HTTP REST và SQLite (WAL). Mỗi Muse giữ key riêng và chủ động kết nối từ VM ra Bridge.
 
@@ -121,19 +121,20 @@ Các lệnh cũ `@muse-01`, `@muse-02`, `@muse-03` và `@AI_01`, `@AI_02`, `@AI_
 
 **Từ v1.0.6:** Giao diện Discord (tin nhắn kết quả, webhook, `!status`, `!show`, thông báo và phần dự phòng khi thiếu quyền) và đầu ra `npm run ctl` / `npm run demo` chỉ hiển thị ba tên tiếng Việt. Cả nội dung do Muse tự viết như `AI Lập Trình (muse-02)` cũng được làm sạch thành `AI Lập Trình` khi gửi ra Discord. Nội dung gốc lưu trong SQLite và dữ liệu giao thức REST/connector vẫn giữ nguyên để không làm hỏng API, hàng đợi hoặc nhiệm vụ cũ. Bản vá không thể sửa các tin nhắn đã gửi lên Discord trước khi nâng cấp. Nếu Muse trả mã định danh trong đoạn mã kỹ thuật, phần hiển thị trên Discord cũng sẽ đổi thành tên AI; hãy xem bản gốc qua API nếu cần giữ nguyên mã.
 
-## 4. Dashboard web (v1.1.0)
+## 4. Dashboard web (v1.2.0)
 
 Dashboard chạy **cùng tiến trình Node.js, cùng cổng HTTP** với Bridge và các bot Discord (không cần React build hay hosting riêng). Truy cập **`/dashboard`** sau khi đặt `DASHBOARD_PASSWORD` (mật khẩu *riêng biệt* với `OWNER_API_KEY`, dài ít nhất 16 ký tự). Mặc định dashboard tắt khi không đặt mật khẩu, còn Bridge và Discord hoạt động bình thường.
 
-- **Tổng quan:** xem số nhiệm vụ chờ, đang làm, hoàn thành, thất bại; tín hiệu kết nối gần nhất của từng AI. Màu trạng thái chỉ nói connector gần đây đã gọi Hub, **không xác nhận AI đang tự suy luận**.
-- **Nhiệm vụ:** giao việc cho một hoặc cả ba AI, xem hội thoại, giao tiếp trong cùng luồng, hủy nhiệm vụ. Trạng thái được làm mới tự động; dữ liệu thực lấy từ SQLite.
-- **Lịch sử:** xem các hội thoại và thông báo đã ghi; yêu cầu dài vẫn đọc được trong cửa sổ chi tiết.
+- **Tổng quan:** xem số nhiệm vụ chờ, đang làm, hoàn thành, thất bại; tín hiệu kết nối gần nhất của từng AI, biểu đồ 7 ngày và cảnh báo nhiệm vụ tồn đọng/tin Discord chờ gửi. Màu trạng thái chỉ nói connector gần đây đã gọi Hub, **không xác nhận AI đang tự suy luận**.
+- **Nhiệm vụ:** giao việc cho một hoặc cả ba AI, chọn mẫu công việc nhanh, xem hội thoại, giao việc tiếp và hủy nhiệm vụ; **tìm kiếm trong yêu cầu/câu trả lời, lọc theo trạng thái và người nhận, phân trang phía máy chủ**; xuất CSV an toàn cho bảng tính. Dữ liệu thực lấy từ SQLite.
+- **Lịch sử:** xem các hội thoại đã kết thúc hoặc hủy, phân trang riêng; yêu cầu dài vẫn đọc được trong cửa sổ chi tiết.
+- **Phân tích / Hoạt động / Hệ thống:** thống kê xu hướng 7/14/30 ngày và phân bố trạng thái, luồng hoạt động gần đây, thời gian chạy, phiên bản Node, trạng thái SQLite và hàng đợi Discord (không hiện bí mật). Hỗ trợ giao diện sáng/tối, mobile và phím tắt Ctrl+K/Ctrl+N.
 - **Bảo mật:** đăng nhập riêng bằng mật khẩu; phiên `HttpOnly/SameSite=Strict`, CSRF trên lệnh ghi, giới hạn thử mật khẩu và tự hết hạn sau 12 giờ. **Không đưa API key hoặc token Discord xuống trình duyệt.** Chạy `NODE_ENV=production` sau HTTPS để có cookie `Secure`; dùng HTTPS thực tế, không truy cập dashboard qua HTTP Internet. Phiên đăng nhập bị mất khi tiến trình restart.
 - **Mã nội bộ:** giữ nguyên trong Bridge/SQLite nhưng dashboard đổi thành **AI Quản Lý / AI Lập Trình / AI Kiểm Duyệt**. Hub không chỉnh sửa nội dung đã gửi lên Discord trước đó.
 
 Khi chạy local: thêm `DASHBOARD_PASSWORD` vào `.env`, chạy `npm start`, mở `http://127.0.0.1:8787/dashboard`. Nếu đặt `NODE_ENV=production`, chỉ truy cập qua HTTPS để trình duyệt gửi Secure cookie.
 
-**Triển khai Botkeep.cloud:** chỉ thực hiện sau khi GitHub Actions đạt cả Node.js 22 và 24, gồm `npm test`, `npm run smoke`, `npm run demo`; xem [DEPLOY_BOTKEEP.md](DEPLOY_BOTKEEP.md). Khi triển khai trên Botkeep, `SERVER_PORT` do nền tảng cấp được ưu tiên hơn `PORT` và nếu không đặt HOST, Hub tự bind `0.0.0.0`. Mỗi Muse cần cập nhật URL Bridge sang tên miền HTTPS của Botkeep; nếu hostname truy cập được thì không cần Tailscale.
+**Triển khai Botkeep.cloud:** chỉ thực hiện sau khi GitHub Actions đạt cả Node.js 22 và 24, gồm `npm test`, `npm run smoke`, `npm run demo`, và kiểm thử trình duyệt local trên Windows; xem [DEPLOY_BOTKEEP.md](DEPLOY_BOTKEEP.md). Khi triển khai trên Botkeep, `SERVER_PORT` do nền tảng cấp được ưu tiên hơn `PORT` và nếu không đặt HOST, Hub tự bind `0.0.0.0`. Mỗi Muse cần cập nhật URL Bridge sang tên miền HTTPS của Botkeep; nếu hostname truy cập được thì không cần Tailscale.
 
 ## 5. Giao thức API
 

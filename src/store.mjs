@@ -96,26 +96,77 @@ export class Store {
     this.recover();
     const byState=Object.fromEntries(this.q('SELECT state,COUNT(*) AS n FROM tasks GROUP BY state').map(row=>[row.state,row.n]));
     const conversations=this.one('SELECT COUNT(*) AS n FROM conversations').n;
-    return {conversations,tasks:{
+    const outboxPending=this.one('SELECT COUNT(*) AS n FROM messages WHERE delivered=0').n;
+    const oldestPendingAt=this.one("SELECT MIN(created) AS first FROM tasks WHERE state='pending'").first;
+    const last24h=this.one('SELECT COUNT(*) AS n FROM tasks WHERE created>=?',this.clock()-86400000).n;
+    return {conversations,outboxPending,oldestPendingAt,last24h,tasks:{
       pending:byState.pending||0,processing:byState.processing||0,
       completed:byState.completed||0,failed:byState.failed||0,cancelled:byState.cancelled||0
     }};
   }
-  listConversations({limit=30,offset=0}={}) {
+  dashboardTrends(days=7) {
+    assert(Number.isInteger(days)&&days>=1&&days<=31,'Số ngày thống kê không hợp lệ');
+    const today=new Date(this.clock()).toISOString().slice(0,10);
+    const first=this.clock()-(days+1)*86400000;
+    const rows=this.q("SELECT strftime('%Y-%m-%d',created/1000,'unixepoch') AS day,COUNT(*) AS n FROM tasks WHERE created>=? GROUP BY day",first);
+    const counts=new Map(rows.map(r=>[r.day,r.n]));
+    const result=[];
+    const base=new Date(today+'T00:00:00.000Z').getTime();
+    for(let i=days-1;i>=0;i--) {
+      const day=new Date(base-i*86400000).toISOString().slice(0,10);
+      result.push({day,count:counts.get(day)||0});
+    }
+    return result;
+  }
+  recentActivity(limit=12) {
+    assert(Number.isInteger(limit)&&limit>=1&&limit<=30,'Giới hạn hoạt động không hợp lệ');
+    return this.q('SELECT seq,conversation_id AS conversationId,sender,body AS text,created FROM messages ORDER BY seq DESC LIMIT ?',limit)
+      .map(row=>({...row,text:row.text.slice(0,420)}));
+  }
+  conversationFilters({status='all',search='',agent='all',scope='all'}={}) {
+    assert(['all','pending','processing','completed','failed','cancelled'].includes(status),'Trạng thái lọc không hợp lệ');
+    assert(typeof search==='string'&&search.length<=120,'Từ khóa tìm kiếm không hợp lệ');
+    assert(scope==='all'||scope==='history','Phạm vi lọc không hợp lệ');
+    const normalized=resolveAgentId(agent);
+    assert(agent==='all'||Object.hasOwn(AGENTS,normalized),'Bộ lọc AI không hợp lệ');
+    const where=[],args=[];
+    if(status!=='all'){where.push('status=?');args.push(status);}
+    if(scope==='history')where.push("status IN ('completed','failed','cancelled')");
+    if(search.trim()){
+      const needle=search.trim();
+      where.push('(instr(lower(preview),lower(?))>0 OR instr(lower(id),lower(?))>0 OR EXISTS(SELECT 1 FROM messages m WHERE m.conversation_id=rows.id AND instr(lower(m.body),lower(?))>0))');
+      args.push(needle,needle,needle);
+    }
+    if(agent!=='all'){where.push('EXISTS(SELECT 1 FROM tasks t WHERE t.conversation_id=rows.id AND t.agent=?)');args.push(normalized);}
+    const base=[
+      'WITH rows AS (',
+      'SELECT c.id,c.state,c.created,c.rowid AS sortrow,',
+      '(SELECT m.body FROM messages m WHERE m.conversation_id=c.id ORDER BY m.seq LIMIT 1) AS preview,',
+      '(SELECT GROUP_CONCAT(DISTINCT t.agent) FROM tasks t WHERE t.conversation_id=c.id) AS agents,',
+      '(SELECT COUNT(*) FROM tasks t WHERE t.conversation_id=c.id) AS total,',
+      "(SELECT COUNT(*) FROM tasks t WHERE t.conversation_id=c.id AND t.state='pending') AS pending,",
+      "(SELECT COUNT(*) FROM tasks t WHERE t.conversation_id=c.id AND t.state='processing') AS processing,",
+      "(SELECT COUNT(*) FROM tasks t WHERE t.conversation_id=c.id AND t.state='completed') AS completed,",
+      "(SELECT COUNT(*) FROM tasks t WHERE t.conversation_id=c.id AND t.state='failed') AS failed,",
+      "CASE WHEN c.state='cancelled' THEN 'cancelled'",
+      "WHEN EXISTS(SELECT 1 FROM tasks t WHERE t.conversation_id=c.id AND t.state='processing') THEN 'processing'",
+      "WHEN EXISTS(SELECT 1 FROM tasks t WHERE t.conversation_id=c.id AND t.state='pending') THEN 'pending'",
+      "WHEN EXISTS(SELECT 1 FROM tasks t WHERE t.conversation_id=c.id AND t.state='failed') THEN 'failed'",
+      "ELSE 'completed' END AS status FROM conversations c )"
+    ].join(' ');
+    return {base,where:where.length?' WHERE '+where.join(' AND '):'',args};
+  }
+  countConversations(options={}) {
+    this.recover();
+    const {base,where,args}=this.conversationFilters(options);
+    return this.one(base+' SELECT COUNT(*) AS n FROM rows'+where,...args).n;
+  }
+  listConversations({limit=30,offset=0,status='all',search='',agent='all',scope='all'}={}) {
     assert(Number.isInteger(limit)&&limit>=1&&limit<=100&&Number.isInteger(offset)&&offset>=0&&offset<=100000,'Phân trang không hợp lệ');
     this.recover();
-    const rows=this.q(`SELECT c.id,c.state,c.created,
-        (SELECT m.body FROM messages m WHERE m.conversation_id=c.id ORDER BY m.seq LIMIT 1) AS preview,
-        (SELECT COUNT(*) FROM tasks t WHERE t.conversation_id=c.id) AS total,
-        (SELECT COUNT(*) FROM tasks t WHERE t.conversation_id=c.id AND t.state='pending') AS pending,
-        (SELECT COUNT(*) FROM tasks t WHERE t.conversation_id=c.id AND t.state='processing') AS processing,
-        (SELECT COUNT(*) FROM tasks t WHERE t.conversation_id=c.id AND t.state='completed') AS completed,
-        (SELECT COUNT(*) FROM tasks t WHERE t.conversation_id=c.id AND t.state='failed') AS failed
-      FROM conversations c ORDER BY c.created DESC,c.rowid DESC LIMIT ? OFFSET ?`,limit,offset);
-    return rows.map(row=>({
-      ...row,
-      status:row.state==='cancelled'?'cancelled':row.processing?'processing':row.pending?'pending':row.failed?'failed':'completed'
-    }));
+    const {base,where,args}=this.conversationFilters({status,search,agent,scope});
+    return this.q(base+' SELECT id,state,created,preview,agents,total,pending,processing,completed,failed,status FROM rows'+where+
+      ' ORDER BY created DESC,sortrow DESC LIMIT ? OFFSET ?',...args,limit,offset);
   }
   trackDiscord(cid,messageId) { if(typeof messageId==='string'&&/^\d{17,20}$/.test(messageId))this.run('INSERT OR IGNORE INTO discord_feedback(message_id,conversation_id) VALUES(?,?)',messageId,cid); }
   discordConversationId(messageId) {

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0 — 2026-12-05
+- Nâng cấp giao diện dashboard chuyên nghiệp, responsive: trang Tổng quan, Nhiệm vụ, Lịch sử, Phân tích, Hoạt động và Hệ thống, các bảng, thẻ trạng thái, biểu đồ theo ngày, cảnh báo và giao diện sáng/tối.
+- Bổ sung tìm kiếm toàn nội dung hội thoại, lọc trạng thái/AI, phân trang có tổng số chính xác, lịch sử đã đóng riêng, mẫu giao việc nhanh và xuất CSV có phòng ngừa CSV formula injection.
+- Bổ sung API quản trị qua session: trends, activity, diagnostics và CSV export; tất cả yêu cầu đăng nhập dashboard. Không thay đổi giao thức/khóa API của các Muse.
+- Bổ sung báo cáo số nhiệm vụ 24 giờ, các tin Discord chờ gửi, nhiệm vụ chờ lâu, dòng hoạt động mới nhất từ SQLite; không giả định AI thực sự đang suy luận chỉ từ tín hiệu kết nối.
+- Bổ sung kiểm thử an toàn của dữ liệu CSV, thống kê, lọc nhiều điều kiện, quyền truy cập API và tính nhất quán của các thành phần UI.
+- Giữ yêu cầu chạy đầy đủ kiểm thử CI và kiểm thử Windows local trước khi triển khai Botkeep.
+
+
 ## 1.1.1 — 2026-12-05
 - Fix giao diện dashboard: các lệnh tạo/giao tiếp/hủy nhiệm vụ không bị bỏ qua khi tác vụ tự tải trạng thái đang chạy, tránh báo thành công sai.
 - Giữ những trang lịch sử đã tải khi hệ thống làm mới dữ liệu sau mỗi 12 giây và cho phép tải thêm lịch sử hội thoại.

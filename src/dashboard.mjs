@@ -54,6 +54,39 @@ function publicConversation(store, id) {
   };
 }
 
+function parseFilters(req, options = {}) {
+  const params = new URL(req.url, 'http://localhost').searchParams;
+  const limit = options.limit ?? Number(params.get('limit') ?? 30);
+  const offset = options.offset ?? Number(params.get('offset') ?? 0);
+  const status = params.get('status') || 'all';
+  const search = params.get('search') || '';
+  const agent = params.get('agent') || 'all';
+  const scope = params.get('scope') || 'all';
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100 || !Number.isInteger(offset) || offset < 0 || offset > 100000) {
+    throw new HttpError(400, 'Giới hạn hoặc trang không hợp lệ');
+  }
+  if (search.length > 120) throw new HttpError(400, 'Từ khóa chỉ được tối đa 120 ký tự');
+  return {limit, offset, status, search, agent, scope};
+}
+function csvCell(value) {
+  const valueText = String(value ?? '');
+  const protectedText = /^[\s\x00-\x1f]*[=+\-@]/.test(valueText) ? "'" + valueText : valueText;
+  return '"' + protectedText.replaceAll('"','""') + '"';
+}
+function csvExport(store, filters) {
+  const rows = [];
+  for (let offset = 0; offset < 1000; offset += 100) {
+    const page = store.listConversations({...filters,offset,limit:100});
+    rows.push(...page);
+    if (page.length < 100) break;
+  }
+  const lines = [['ID','Yêu cầu','AI tham gia','Trạng thái','Hoàn thành','Tổng nhiệm vụ','Ngày tạo'].map(csvCell).join(',')];
+  for (const row of rows) {
+    lines.push([row.id,displayText(row.preview),displayText(row.agents),row.status,row.completed,row.total,new Date(row.created).toISOString()].map(csvCell).join(','));
+  }
+  return '\uFEFF' + lines.join('\r\n') + '\r\n';
+}
+
 export function createDashboard(store, { password = '', secureCookie = false } = {}) {
   const sessions = new Map();
   const attempts = new Map();
@@ -139,13 +172,39 @@ export function createDashboard(store, { password = '', secureCookie = false } =
         return true;
       }
       if (method === 'GET' && path === '/dashboard/api/conversations') {
-        const url = new URL(req.url, 'http://localhost');
-        const limit = Number(url.searchParams.get('limit') || 30);
-        const offset = Number(url.searchParams.get('offset') || 0);
-        if (!Number.isInteger(limit) || limit < 1 || limit > 100 || !Number.isInteger(offset) || offset < 0 || offset > 100000) {
-          throw new HttpError(400, 'Giới hạn hoặc trang không hợp lệ');
-        }
-        send(res, 200, { items: displayForUser(store.listConversations({ limit, offset })), offset, limit });
+        const filters = parseFilters(req);
+        const items = store.listConversations(filters);
+        const total = store.countConversations(filters);
+        send(res, 200, {items:displayForUser(items),offset:filters.offset,limit:filters.limit,total});
+        return true;
+      }
+      if (method === 'GET' && path === '/dashboard/api/activity') {
+        const params = new URL(req.url,'http://localhost').searchParams;
+        const limit = Number(params.get('limit') ?? 12);
+        if(!Number.isInteger(limit)||limit<1||limit>30) throw new HttpError(400,'Giới hạn hoạt động không hợp lệ');
+        const items = store.recentActivity(limit).map(item=>({...item,sender:displayName(item.sender),text:displayText(item.text)}));
+        send(res,200,{items});
+        return true;
+      }
+      if (method === 'GET' && path === '/dashboard/api/trends') {
+        const params = new URL(req.url,'http://localhost').searchParams;
+        const days = Number(params.get('days') ?? 7);
+        if (![7,14,30].includes(days)) throw new HttpError(400,'Khoảng thống kê không hợp lệ');
+        send(res,200,{days,items:store.dashboardTrends(days)});
+        return true;
+      }
+      if (method === 'GET' && path === '/dashboard/api/diagnostics') {
+        const overview = store.dashboardOverview();
+        send(res,200,{version:'1.2.0',uptimeSeconds:Math.floor(process.uptime()),node:process.version,
+          time:Date.now(),database:'connected',dashboard:'enabled',pendingDelivery:overview.outboxPending});
+        return true;
+      }
+      if (method === 'GET' && path === '/dashboard/api/export/conversations.csv') {
+        const filters = parseFilters(req);
+        const csv = csvExport(store,filters);
+        res.writeHead(200,{...securityHeaders,'Content-Type':'text/csv; charset=utf-8',
+          'Content-Disposition':'attachment; filename="muse-hub-conversations.csv"'});
+        res.end(csv);
         return true;
       }
       const match = path.match(/^\/dashboard\/api\/conversations\/([0-9a-fA-F-]{36})(?:\/(reply|cancel))?$/);
