@@ -112,7 +112,7 @@ test('Pro dashboard: system diagnostics never disclose secrets or keys',async t=
   const response=await f.call('/dashboard/api/diagnostics');
   assert.equal(response.status,200);
   const data=await response.json();
-  assert.equal(data.version,'1.2.0');
+  assert.equal(data.version,JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version);
   assert.match(data.node,/^v\d+/);
   assert.equal(data.database,'connected');
   assert.equal(data.dashboard,'enabled');
