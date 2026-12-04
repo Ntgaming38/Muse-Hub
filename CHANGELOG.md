@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 — 2026-12-05
+- Thêm dashboard web responsive tại `/dashboard`: đăng nhập quản trị riêng, tổng quan 3 AI, thống kê công việc, danh sách/lịch sử hội thoại, xem kết quả, tạo/giao tiếp và hủy nhiệm vụ.
+- Tái sử dụng Bridge và SQLite hiện tại; thêm truy vấn tổng quan và phân trang lịch sử, không đổi schema dữ liệu cũ hay giao thức kết nối Muse. Tên hiển thị không dùng mã nội bộ.
+- Bảo mật dashboard bằng mật khẩu riêng, cookie phiên HttpOnly/SameSite=Strict (Secure trên production), thời hạn phiên 12 giờ, kiểm tra CSRF cho hành động ghi, giới hạn thử mật khẩu và chính sách CSP; không đưa khóa API, Discord token, lease token ra giao diện.
+- Hỗ trợ Botkeep.cloud: `SERVER_PORT` được ưu tiên khi nền tảng cấp, tự bind `0.0.0.0` nếu SERVER_PORT được cấp và HOST chưa đặt; vẫn giữ cài đặt local mặc định. Có hướng dẫn deploy từ GitHub, HTTPS, lưu SQLite bền vững và chuyển Muse khỏi Tailscale.
+- Thêm kiểm thử đăng nhập/quyền, API giao việc/hủy, phân trang, bật/tắt dashboard và tương thích Bridge.
+
+
 ## 1.0.6 — 2026-12-05
 - Loại bỏ mã định danh `muse-01/02/03` và bí danh cũ `AI_01/02/03` khỏi mọi kết quả do Hub hiển thị trong Discord (tin nhắn bot một/ba tài khoản, webhook, embed, `!status`, `!show` và thông báo dự phòng).
 - Chuyển đổi ngay cả nội dung tự do do Muse tạo; gộp hiển thị lặp `AI Lập Trình (muse-02)` thành `AI Lập Trình`. Chuyển đổi trước khi chia tin nhắn dài; giữ nguyên nội dung gốc trong SQLite/REST để bảo toàn ngữ cảnh và tính tương thích.

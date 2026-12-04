@@ -144,3 +144,23 @@ test('API key validation names the new variables without exposing supplied value
     return true;
   });
 });
+
+test('Botkeep assigned SERVER_PORT binds all interfaces without altering local defaults', () => {
+  const hosted=config({...base,SERVER_PORT:'39241',PORT:'8787',DASHBOARD_PASSWORD:'dashboard-secret-value',NODE_ENV:'production'});
+  assert.equal(hosted.port,39241);
+  assert.equal(hosted.host,'0.0.0.0');
+  assert.equal(hosted.dashboardSecureCookie,true);
+  assert.equal(hosted.dashboardPassword,'dashboard-secret-value');
+  const local=config(base);
+  assert.equal(local.port,8787);
+  assert.equal(local.host,'127.0.0.1');
+  assert.equal(local.dashboardPassword,'');
+  assert.equal(config({...base,SERVER_PORT:'9000',HOST:'127.0.0.1'}).host,'127.0.0.1');
+});
+
+test('dashboard password validation rejects short secrets and secure cookie can be explicit', () => {
+  assert.throws(()=>config({...base,DASHBOARD_PASSWORD:'too-short'}),/DASHBOARD_PASSWORD/);
+  const cfg=config({...base,DASHBOARD_PASSWORD:'long-password-for-dashboard',DASHBOARD_SECURE_COOKIE:'true'});
+  assert.equal(cfg.dashboardSecureCookie,true);
+  assert.equal(cfg.dashboardPassword,'long-password-for-dashboard');
+});

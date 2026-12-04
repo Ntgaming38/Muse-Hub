@@ -1,4 +1,4 @@
-# Muse AI Hub v1.0.6
+# Muse AI Hub v1.1.0
 
 Hub độc lập dành cho 3 tài khoản Muse AI, hỗ trợ một bot dùng chung hoặc ba bot Discord riêng. Cả ba bot chạy trong **một chương trình, một Bridge và một cơ sở dữ liệu** trên PC hoặc VPS; không cần ba VPS. Không phụ thuộc RAPTOR, Gemini API hay Muse2API. Bridge dùng Node.js, HTTP REST và SQLite (WAL). Mỗi Muse giữ key riêng và chủ động kết nối từ VM ra Bridge.
 
@@ -82,7 +82,7 @@ Tại thư mục chứa `package.json`, cài thư viện phụ thuộc bằng `n
 npm start
 ```
 
-Nếu chạy trên máy tính, giữ cửa sổ dòng lệnh này và máy tính hoạt động. Tailscale Serve chạy nền không thay thế tiến trình Node. Xem phần 6 khi cập nhật từ bản cũ.
+Nếu chạy trên máy tính, giữ cửa sổ dòng lệnh này và máy tính hoạt động. Tailscale Serve chạy nền không thay thế tiến trình Node. Xem phần 7 khi cập nhật từ bản cũ.
 
 | Tin nhắn Discord | Hành động |
 |---|---|
@@ -102,7 +102,7 @@ Nếu chạy trên máy tính, giữ cửa sổ dòng lệnh này và máy tính
 
 `@AI Quản Lý`, `@AI Lập Trình`, `@AI Kiểm Duyệt` là các cách gọi bằng văn bản, gõ đúng tên cùng dấu tiếng Việt. Nhắc bot thật là chọn tài khoản bot trong danh sách gợi ý Discord. Trong chế độ ba bot, nhắc đúng một bot ở đầu tin nhắn để giao riêng; dùng `@all` khi muốn giao cả nhóm.
 
-Bot không gửi thông báo “Accepted” cho mỗi tin nhắn. Biểu cảm 👀 = chờ nhận, ⏳ = đang xử lý, ✅ = hoàn thành, ❌ = thất bại, 🛑 = đã hủy. Biểu cảm thể hiện trạng thái tổng của hội thoại; `!show` cung cấp ID khi cần. Kết quả trả lời tin nhắn gốc, trừ chế độ một bot có webhook. Nếu thiếu quyền, khung thông tin hoặc cách trả lời có thể chuyển sang tin nhắn thường; biểu cảm được cập nhật khi bot có đủ quyền. Không cần xóa cơ sở dữ liệu khi nâng cấp. Chưa có lệnh dấu gạch chéo (/), bảng điều khiển hay gửi tệp ở bản này. Tin nhắn mới mặc định tạo cuộc hội thoại mới; dùng `!reply` để nối ngữ cảnh.
+Bot không gửi thông báo “Accepted” cho mỗi tin nhắn. Biểu cảm 👀 = chờ nhận, ⏳ = đang xử lý, ✅ = hoàn thành, ❌ = thất bại, 🛑 = đã hủy. Biểu cảm thể hiện trạng thái tổng của hội thoại; `!show` cung cấp ID khi cần. Kết quả trả lời tin nhắn gốc, trừ chế độ một bot có webhook. Nếu thiếu quyền, khung thông tin hoặc cách trả lời có thể chuyển sang tin nhắn thường; biểu cảm được cập nhật khi bot có đủ quyền. Không cần xóa cơ sở dữ liệu khi nâng cấp. Chưa có lệnh dấu gạch chéo (/) hoặc gửi tệp ở bản này. Tin nhắn mới mặc định tạo cuộc hội thoại mới; dùng `!reply` để nối ngữ cảnh.
 
 ## 3. Kết nối và phối hợp ba Muse thật
 
@@ -120,7 +120,21 @@ Các lệnh cũ `@muse-01`, `@muse-02`, `@muse-03` và `@AI_01`, `@AI_02`, `@AI_
 
 **Từ v1.0.6:** Giao diện Discord (tin nhắn kết quả, webhook, `!status`, `!show`, thông báo và phần dự phòng khi thiếu quyền) và đầu ra `npm run ctl` / `npm run demo` chỉ hiển thị ba tên tiếng Việt. Cả nội dung do Muse tự viết như `AI Lập Trình (muse-02)` cũng được làm sạch thành `AI Lập Trình` khi gửi ra Discord. Nội dung gốc lưu trong SQLite và dữ liệu giao thức REST/connector vẫn giữ nguyên để không làm hỏng API, hàng đợi hoặc nhiệm vụ cũ. Bản vá không thể sửa các tin nhắn đã gửi lên Discord trước khi nâng cấp. Nếu Muse trả mã định danh trong đoạn mã kỹ thuật, phần hiển thị trên Discord cũng sẽ đổi thành tên AI; hãy xem bản gốc qua API nếu cần giữ nguyên mã.
 
-## 4. Giao thức API
+## 4. Dashboard web (v1.1.0)
+
+Dashboard chạy **cùng tiến trình Node.js, cùng cổng HTTP** với Bridge và các bot Discord (không cần React build hay hosting riêng). Truy cập **`/dashboard`** sau khi đặt `DASHBOARD_PASSWORD` (mật khẩu *riêng biệt* với `OWNER_API_KEY`, dài ít nhất 16 ký tự). Mặc định dashboard tắt khi không đặt mật khẩu, còn Bridge và Discord hoạt động bình thường.
+
+- **Tổng quan:** xem số nhiệm vụ chờ, đang làm, hoàn thành, thất bại; tín hiệu kết nối gần nhất của từng AI. Màu trạng thái chỉ nói connector gần đây đã gọi Hub, **không xác nhận AI đang tự suy luận**.
+- **Nhiệm vụ:** giao việc cho một hoặc cả ba AI, xem hội thoại, giao tiếp trong cùng luồng, hủy nhiệm vụ. Trạng thái được làm mới tự động; dữ liệu thực lấy từ SQLite.
+- **Lịch sử:** xem các hội thoại và thông báo đã ghi; yêu cầu dài vẫn đọc được trong cửa sổ chi tiết.
+- **Bảo mật:** đăng nhập riêng bằng mật khẩu; phiên `HttpOnly/SameSite=Strict`, CSRF trên lệnh ghi, giới hạn thử mật khẩu và tự hết hạn sau 12 giờ. **Không đưa API key hoặc token Discord xuống trình duyệt.** Chạy `NODE_ENV=production` sau HTTPS để có cookie `Secure`; dùng HTTPS thực tế, không truy cập dashboard qua HTTP Internet. Phiên đăng nhập bị mất khi tiến trình restart.
+- **Mã nội bộ:** giữ nguyên trong Bridge/SQLite nhưng dashboard đổi thành **AI Quản Lý / AI Lập Trình / AI Kiểm Duyệt**. Hub không chỉnh sửa nội dung đã gửi lên Discord trước đó.
+
+Khi chạy local: thêm `DASHBOARD_PASSWORD` vào `.env`, chạy `npm start`, mở `http://127.0.0.1:8787/dashboard`. Nếu đặt `NODE_ENV=production`, chỉ truy cập qua HTTPS để trình duyệt gửi Secure cookie.
+
+**Triển khai Botkeep.cloud:** xem [DEPLOY_BOTKEEP.md](DEPLOY_BOTKEEP.md). Khi triển khai trên Botkeep, `SERVER_PORT` do nền tảng cấp được ưu tiên hơn `PORT` và nếu không đặt HOST, Hub tự bind `0.0.0.0`. Mỗi Muse cần cập nhật URL Bridge sang tên miền HTTPS của Botkeep; nếu hostname truy cập được thì không cần Tailscale.
+
+## 5. Giao thức API
 
 Tất cả endpoint (trừ `/health`) yêu cầu header `Authorization: Bearer <key>`. JSON qua `Content-Type: application/json`. Key xác định Muse, không tin danh tính do client tự khai. Các trường chọn người nhận như `target` và `followups[].to` nhận tên `AI Quản Lý`, `AI Lập Trình`, `AI Kiểm Duyệt`; phản hồi API vẫn có thể dùng mã nội bộ `muse-01`, `muse-02`, `muse-03`.
 
@@ -154,9 +168,9 @@ Nội dung JSON gửi khi gọi `complete`:
 
 Nếu lỗi: `failed: true` và `text` mô tả lỗi, không followups. Mỗi nhiệm vụ tối đa 2 followups; toàn hội thoại tối đa 9 nhiệm vụ gồm lượt chủ sở hữu. Mỗi Muse xử lý 1 việc tại một thời điểm. Lease mặc định 5 phút, cần renew trước khi hết hạn nếu việc dài; tối đa 3 lần claim khi lease hết hạn. Kết quả trùng cùng lease không tạo thêm tin nhắn. Hủy việc không cưỡng chế dừng tiến trình bên Muse; Muse phải tự dừng khi renew/complete trả 409 hoặc khi nhận thông tin hủy. Không tự chạy lệnh hệ thống từ tin nhắn Discord.
 
-## 5. Triển khai VPS Botkeep (sau khi kiểm thử)
+## 6. Triển khai VPS / Botkeep
 
-- Chạy một ứng dụng Muse AI Hub với một tiến trình, một thư mục dữ liệu và một cổng Bridge, kể cả khi đăng nhập ba bot. Tách cấu hình và dữ liệu khỏi RAPTOR. Cài thư viện phụ thuộc bằng `npm ci`; chỉ dùng `npm run init` khi cài mới và chưa có `.env`, rồi `npm start`. Có thể dùng biến môi trường do nền tảng lưu trữ cung cấp. Dùng volume bền vững cho `DB_PATH`, chỉ chạy một tiến trình Hub.
+- **Botkeep.cloud là PaaS**, không phải VPS truyền thống. Xem [DEPLOY_BOTKEEP.md](DEPLOY_BOTKEEP.md) để triển khai trực tiếp từ GitHub và cấu hình HTTPS/biến môi trường. Chạy một ứng dụng Muse AI Hub với một tiến trình, một thư mục dữ liệu và một cổng Bridge, kể cả khi đăng nhập ba bot. Tách cấu hình và dữ liệu khỏi RAPTOR. Cài thư viện phụ thuộc bằng `npm ci`; chỉ dùng `npm run init` khi cài mới và chưa có `.env`, rồi `npm start`. Có thể dùng biến môi trường do nền tảng lưu trữ cung cấp. Dùng volume bền vững cho `DB_PATH`, chỉ chạy một tiến trình Hub.
 - Mặc định `HOST=127.0.0.1`, `PORT=8787`. Đặt reverse proxy HTTPS ở trước Bridge, giới hạn truy cập và rate-limit ở proxy. Chỉ đặt HOST=0.0.0.0 khi mạng container yêu cầu, đảm bảo không phơi HTTP thô ra Internet. Không gửi key qua HTTP công khai.
 - Sao lưu SQLite bằng SQLite backup hoặc khi tiến trình đã dừng; không chỉ copy file .sqlite khi WAL đang hoạt động. Bảo vệ file .env và dữ liệu. Không commit dữ liệu thật.
 - Chỉ dùng trong kênh riêng mà chủ sở hữu tin cậy. Ngữ cảnh chung trong mỗi hội thoại được chia sẻ cho các Muse nhận nhiệm vụ; không đưa ký ức cá nhân, token hoặc quyền VPS không cần thiết vào ngữ cảnh.
@@ -164,7 +178,7 @@ Nếu lỗi: `failed: true` và `text` mô tả lỗi, không followups. Mỗi n
 - Hàng đợi phản hồi Discord lưu bền vững; gửi theo cơ chế at-least-once. Nếu Discord gửi thành công nhưng tiến trình dừng đột ngột trước lúc đánh dấu, hoặc lỗi ở giữa tin nhắn nhiều đoạn, có thể gửi lặp. Không dùng cho tác vụ tài chính hoặc hệ thống cần exactly-once.
 - Nếu hook chưa hỗ trợ tự đánh thức thì connector chỉ truyền dữ liệu, không tự tạo phản hồi AI. Tốc độ thực tế tùy hook, quota, VM và công việc. Chưa xác minh 3 tài khoản hoạt động đồng thời.
 
-## 6. Cập nhật bản mới từ GitHub
+## 7. Cập nhật bản mới từ GitHub
 
 Kho mã hiện tại: https://github.com/Ntgaming38/Muse-Hub. Nếu đã chạy Hub trên Windows, mở cửa sổ dòng lệnh trong VS Code tại thư mục có `package.json`:
 

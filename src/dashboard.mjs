@@ -1,0 +1,178 @@
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { HttpError } from './store.mjs';
+import { displayForUser, displayName, displayText } from './display.mjs';
+
+const root = new URL('../public/dashboard/', import.meta.url);
+const assets = Object.freeze({
+  '/dashboard': ['text/html; charset=utf-8', readFileSync(new URL('index.html', root))],
+  '/dashboard/app.js': ['text/javascript; charset=utf-8', readFileSync(new URL('app.js', root))],
+  '/dashboard/app.css': ['text/css; charset=utf-8', readFileSync(new URL('app.css', root))],
+});
+const digest = value => createHash('sha256').update(value).digest('hex');
+const COOKIE = 'muse_hub_session';
+const TTL = 12 * 60 * 60 * 1000;
+const csrfHeader = 'x-csrf-token';
+const securityHeaders = {
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'X-Frame-Options': 'DENY',
+  'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+};
+
+function send(res, status, payload, extra = {}) {
+  res.writeHead(status, { ...securityHeaders, 'Content-Type': 'application/json; charset=utf-8', ...extra });
+  res.end(JSON.stringify(payload));
+}
+async function jsonBody(req) {
+  if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) throw new HttpError(415, 'Cần Content-Type: application/json');
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > 16384) throw new HttpError(413, 'Yêu cầu vượt quá giới hạn 16 KB');
+    chunks.push(chunk);
+  }
+  let data;
+  try { data = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+  catch { throw new HttpError(400, 'JSON không hợp lệ'); }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new HttpError(400, 'JSON phải là object');
+  return data;
+}
+function requestCookie(req) {
+  const piece = (req.headers.cookie || '').split(';').map(s => s.trim()).find(s => s.startsWith(COOKIE + '='));
+  const token = piece?.slice(COOKIE.length + 1) || '';
+  return /^[A-Za-z0-9_-]{43}$/.test(token) ? token : '';
+}
+function publicConversation(store, id) {
+  const c = store.conversation(id);
+  return {
+    ...c,
+    messages: c.messages.map(m => ({...m,sender:displayName(m.sender),text:displayText(m.text)})),
+    tasks: c.tasks.map(t => ({...t,agent:displayName(t.agent)})),
+  };
+}
+
+export function createDashboard(store, { password = '', secureCookie = false } = {}) {
+  const sessions = new Map();
+  const attempts = new Map();
+  const passwordHash = password ? createHash('sha256').update(password).digest() : null;
+  const cookie = (value, age = TTL / 1000) =>
+    COOKIE + '=' + value + '; Path=/dashboard; HttpOnly; SameSite=Strict; Max-Age=' + age + (secureCookie ? '; Secure' : '');
+  const cleanSessions = () => {
+    for (const [key, entry] of sessions) if (entry.expires <= Date.now()) sessions.delete(key);
+    while (sessions.size > 32) sessions.delete(sessions.keys().next().value);
+  };
+  const getSession = req => {
+    cleanSessions();
+    const token = requestCookie(req);
+    return token ? sessions.get(digest(token)) : undefined;
+  };
+  const fail = (res, error) => {
+    if (!error.status) console.error('Lỗi dashboard:', error.name);
+    send(res, error.status || 500, { error: error.status ? error.message : 'Lỗi máy chủ' });
+  };
+  return async function dashboard(req, res, path) {
+    if (path !== '/' && path !== '/dashboard' && !path.startsWith('/dashboard/')) return false;
+    try {
+      if (!passwordHash) {
+        send(res, 503, { error: 'Dashboard chưa bật. Cấu hình DASHBOARD_PASSWORD (ít nhất 16 ký tự).' });
+        return true;
+      }
+      if (path === '/') {
+        res.writeHead(302, { ...securityHeaders, Location: '/dashboard' }); res.end();
+        return true;
+      }
+      const staticPath = path === '/dashboard/' ? '/dashboard' : path;
+      if (Object.hasOwn(assets, staticPath)) {
+        if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Phương thức không hỗ trợ');
+        const [type, content] = assets[staticPath];
+        res.writeHead(200, { ...securityHeaders, 'Content-Type': type });
+        res.end(req.method === 'HEAD' ? undefined : content);
+        return true;
+      }
+      if (!path.startsWith('/dashboard/api/')) throw new HttpError(404, 'Không tìm thấy trang');
+      const method = req.method;
+      if (method === 'POST' && path === '/dashboard/api/login') {
+        const key = req.socket.remoteAddress || 'unknown';
+        const now = Date.now();
+        let attempt = attempts.get(key);
+        if (!attempt || attempt.start + 15 * 60_000 < now) attempt = { start: now, count: 0 };
+        for (const [addr, entry] of attempts) if (entry.start + 15 * 60_000 < now) attempts.delete(addr);
+        while (attempts.size > 500) attempts.delete(attempts.keys().next().value);
+        if (attempt.count >= 8) throw new HttpError(429, 'Quá nhiều lần thử. Hãy thử lại sau 15 phút.');
+        const payload = await jsonBody(req);
+        const submitted = typeof payload.password === 'string' ? payload.password : '';
+        const h = createHash('sha256').update(submitted).digest();
+        if (!timingSafeEqual(h, passwordHash)) {
+          attempt.count++;
+          attempts.set(key, attempt);
+          throw new HttpError(401, 'Mật khẩu không chính xác');
+        }
+        attempts.delete(key);
+        cleanSessions();
+        const token = randomBytes(32).toString('base64url');
+        const session = { csrf: randomBytes(24).toString('base64url'), expires: now + TTL };
+        sessions.set(digest(token), session);
+        send(res, 200, { authenticated: true, csrfToken: session.csrf, expiresAt: session.expires }, { 'Set-Cookie': cookie(token) });
+        return true;
+      }
+      const session = getSession(req);
+      if (!session) throw new HttpError(401, 'Bạn cần đăng nhập');
+      if (method === 'GET' && path === '/dashboard/api/me') {
+        send(res, 200, { authenticated: true, csrfToken: session.csrf, expiresAt: session.expires });
+        return true;
+      }
+      if (method === 'POST') {
+        if (req.headers[csrfHeader] !== session.csrf || req.headers['sec-fetch-site'] === 'cross-site') {
+          throw new HttpError(403, 'Yêu cầu không hợp lệ (CSRF)');
+        }
+      }
+      if (method === 'POST' && path === '/dashboard/api/logout') {
+        sessions.delete(digest(requestCookie(req)));
+        send(res, 200, { ok: true }, { 'Set-Cookie': cookie('', 0) });
+        return true;
+      }
+      if (method === 'GET' && path === '/dashboard/api/overview') {
+        send(res, 200, { agents: displayForUser(store.status()), overview: store.dashboardOverview(), serverTime: Date.now() });
+        return true;
+      }
+      if (method === 'GET' && path === '/dashboard/api/conversations') {
+        const url = new URL(req.url, 'http://localhost');
+        const limit = Number(url.searchParams.get('limit') || 30);
+        const offset = Number(url.searchParams.get('offset') || 0);
+        if (!Number.isInteger(limit) || limit < 1 || limit > 100 || !Number.isInteger(offset) || offset < 0 || offset > 100000) {
+          throw new HttpError(400, 'Giới hạn hoặc trang không hợp lệ');
+        }
+        send(res, 200, { items: displayForUser(store.listConversations({ limit, offset })), offset, limit });
+        return true;
+      }
+      const match = path.match(/^\/dashboard\/api\/conversations\/([0-9a-fA-F-]{36})(?:\/(reply|cancel))?$/);
+      if (match) {
+        const [, id, action] = match;
+        if (method === 'GET' && !action) {
+          send(res, 200, publicConversation(store, id)); return true;
+        }
+        if (method === 'POST' && action === 'reply') {
+          const data = await jsonBody(req);
+          send(res, 200, store.reply(id, { target: data.target, text: data.text }));
+          return true;
+        }
+        if (method === 'POST' && action === 'cancel') {
+          send(res, 200, store.cancel(id)); return true;
+        }
+        throw new HttpError(405, 'Phương thức không hỗ trợ');
+      }
+      if (method === 'POST' && path === '/dashboard/api/conversations') {
+        const data = await jsonBody(req);
+        send(res, 201, store.create({ target: data.target, text: data.text }));
+        return true;
+      }
+      throw new HttpError(404, 'Không tìm thấy đường dẫn dashboard');
+    } catch (error) {
+      if (!res.headersSent) fail(res, error);
+      return true;
+    }
+  };
+}

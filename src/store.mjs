@@ -92,6 +92,31 @@ export class Store {
   cancel(cid) { return this.tx(()=>{const c=this.one('SELECT state FROM conversations WHERE id=?',cid);assert(c,'Không tìm thấy cuộc hội thoại',404);if(c.state!=='active')return {state:c.state};this.run("UPDATE conversations SET state='cancelled' WHERE id=?",cid);this.run("UPDATE tasks SET state='cancelled',lease_token=NULL,lease_until=NULL WHERE conversation_id=? AND state IN ('pending','processing')",cid);this.message(cid,'system','Đã hủy theo yêu cầu của chủ sở hữu.');return {state:'cancelled'};}); }
   status() { return this.tx(()=>{this.recover();return Object.keys(AGENTS).map(agent=>({agent,...AGENTS[agent],lastSeen:this.one('SELECT seen FROM presence WHERE agent=?',agent)?.seen??null,counts:Object.fromEntries(this.q('SELECT state,COUNT(*) AS n FROM tasks WHERE agent=? GROUP BY state',agent).map(r=>[r.state,r.n]))}));}); }
   conversation(id) { const c=this.one('SELECT id,state,created FROM conversations WHERE id=?',id);assert(c,'Không tìm thấy cuộc hội thoại',404);return {...c,messages:this.q('SELECT sender,body AS text,created FROM messages WHERE conversation_id=? ORDER BY seq',id),tasks:this.q('SELECT id,agent,state,attempts FROM tasks WHERE conversation_id=? ORDER BY rowid',id)}; }
+  dashboardOverview() {
+    this.recover();
+    const byState=Object.fromEntries(this.q('SELECT state,COUNT(*) AS n FROM tasks GROUP BY state').map(row=>[row.state,row.n]));
+    const conversations=this.one('SELECT COUNT(*) AS n FROM conversations').n;
+    return {conversations,tasks:{
+      pending:byState.pending||0,processing:byState.processing||0,
+      completed:byState.completed||0,failed:byState.failed||0,cancelled:byState.cancelled||0
+    }};
+  }
+  listConversations({limit=30,offset=0}={}) {
+    assert(Number.isInteger(limit)&&limit>=1&&limit<=100&&Number.isInteger(offset)&&offset>=0&&offset<=100000,'Phân trang không hợp lệ');
+    this.recover();
+    const rows=this.q(`SELECT c.id,c.state,c.created,
+        (SELECT m.body FROM messages m WHERE m.conversation_id=c.id ORDER BY m.seq LIMIT 1) AS preview,
+        (SELECT COUNT(*) FROM tasks t WHERE t.conversation_id=c.id) AS total,
+        (SELECT COUNT(*) FROM tasks t WHERE t.conversation_id=c.id AND t.state='pending') AS pending,
+        (SELECT COUNT(*) FROM tasks t WHERE t.conversation_id=c.id AND t.state='processing') AS processing,
+        (SELECT COUNT(*) FROM tasks t WHERE t.conversation_id=c.id AND t.state='completed') AS completed,
+        (SELECT COUNT(*) FROM tasks t WHERE t.conversation_id=c.id AND t.state='failed') AS failed
+      FROM conversations c ORDER BY c.created DESC,c.rowid DESC LIMIT ? OFFSET ?`,limit,offset);
+    return rows.map(row=>({
+      ...row,
+      status:row.state==='cancelled'?'cancelled':row.processing?'processing':row.pending?'pending':row.failed?'failed':'completed'
+    }));
+  }
   trackDiscord(cid,messageId) { if(typeof messageId==='string'&&/^\d{17,20}$/.test(messageId))this.run('INSERT OR IGNORE INTO discord_feedback(message_id,conversation_id) VALUES(?,?)',messageId,cid); }
   discordConversationId(messageId) {
     if(messageId)return this.one('SELECT conversation_id AS id FROM discord_feedback WHERE message_id=?',messageId)?.id??this.one('SELECT id FROM conversations WHERE source_id=?',messageId)?.id;

@@ -60,7 +60,15 @@ export function config(env = process.env) {
   };
   const values = Object.values(keys);
   if (values.some(x => typeof x !== 'string' || x.length < 32) || new Set(values).size !== 4) throw Error('Kiểm tra OWNER_API_KEY, AI_QUAN_LY_KEY, AI_LAP_TRINH_KEY và AI_KIEM_DUYET_KEY: cần bốn khóa khác nhau, mỗi khóa dài ít nhất 32 ký tự. Dùng npm run init để tạo cấu hình mới.');
-  const port = Number(env.PORT || 8787);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('PORT không hợp lệ');
-  return { keys, host: env.HOST || '127.0.0.1', port, dbPath: env.DB_PATH || './data/hub.sqlite', ...discordConfig(env), ownerId: env.DISCORD_OWNER_ID || '', channelId: env.DISCORD_CHANNEL_ID || '', webhookUrl: env.DISCORD_WEBHOOK_URL || '' };
+  // Botkeep uses SERVER_PORT for the externally routed HTTP listener.
+  const port = Number(env.SERVER_PORT || env.PORT || 8787);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('PORT/SERVER_PORT không hợp lệ');
+  const dashboardPassword = env.DASHBOARD_PASSWORD || '';
+  if (typeof dashboardPassword !== 'string' || (dashboardPassword && dashboardPassword.length < 16)) {
+    throw Error('DASHBOARD_PASSWORD phải dài ít nhất 16 ký tự nếu bật giao diện quản trị.');
+  }
+  const host = env.HOST || (env.SERVER_PORT ? '0.0.0.0' : '127.0.0.1');
+  return { keys, host, port, dbPath: env.DB_PATH || './data/hub.sqlite',
+    dashboardPassword, dashboardSecureCookie: env.NODE_ENV === 'production' || env.DASHBOARD_SECURE_COOKIE === 'true',
+    ...discordConfig(env), ownerId: env.DISCORD_OWNER_ID || '', channelId: env.DISCORD_CHANNEL_ID || '', webhookUrl: env.DISCORD_WEBHOOK_URL || '' };
 }

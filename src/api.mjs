@@ -1,18 +1,21 @@
 import { createServer } from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { HttpError } from './store.mjs';
+import { createDashboard } from './dashboard.mjs';
 const hash = x => createHash('sha256').update(x).digest();
 async function body(req) {
   let size=0; const chunks=[];
   for await(const chunk of req) {size+=chunk.length;if(size>65536)throw new HttpError(413,'Nội dung yêu cầu quá lớn');chunks.push(chunk);}
   try {const b=JSON.parse(Buffer.concat(chunks).toString()||'{}');if(!b||typeof b!=='object'||Array.isArray(b))throw Error();return b;} catch {throw new HttpError(400,'JSON không hợp lệ');}
 }
-export function createApi(store,keys) {
+export function createApi(store,keys,{dashboardPassword='',dashboardSecureCookie=false}={}) {
+  const dashboard=createDashboard(store,{password:dashboardPassword,secureCookie:dashboardSecureCookie});
   const digests=Object.entries(keys).map(([id,key])=>[id,hash(key)]); const limits=new Map();
   return createServer({requestTimeout:15000,headersTimeout:10000},async(req,res)=>{
     const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data));};
     try {
       const path=new URL(req.url,'http://localhost').pathname,method=req.method;
+      if(await dashboard(req,res,path))return;
       if(method==='GET'&&path==='/health')return reply(200,{ok:true});
       const auth=req.headers.authorization||'';
       const digest=hash(auth.startsWith('Bearer ')?auth.slice(7):''); const who=digests.find(([,h])=>timingSafeEqual(digest,h))?.[0];
