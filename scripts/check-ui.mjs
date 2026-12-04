@@ -1,0 +1,157 @@
+// Browser smoke test for both themes, real session and responsive navigation.
+// Uses a local Chromium-family browser through DevTools; no new npm dependencies.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { Store } from '../src/store.mjs';
+import { createApi } from '../src/api.mjs';
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const secret = () => randomBytes(32).toString('hex');
+const candidates = [
+  process.env.CHROME_PATH,
+  '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable',
+  '/usr/bin/chromium', '/usr/bin/chromium-browser',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+  ...[process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA]
+    .filter(Boolean).flatMap(p => [join(p, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+      join(p, 'Microsoft', 'Edge', 'Application', 'msedge.exe')]),
+].filter(Boolean);
+const executable = candidates.find(p => existsSync(p));
+if (!executable) throw Error('Install Chrome/Chromium/Edge or set CHROME_PATH to the browser executable.');
+const store = new Store(':memory:');
+const password = secret();
+const keys = {owner:secret(),'muse-01':secret(),'muse-02':secret(),'muse-03':secret()};
+const server = createApi(store,keys,{dashboardPassword:password});
+const profile = mkdtempSync(join(tmpdir(),'muse-glass-browser-'));
+const screenDir = process.env.UI_SCREENSHOT_DIR ? resolve(process.env.UI_SCREENSHOT_DIR) : null;
+let browser, socket, sequence=0, log='', launchError;
+const pending = new Map(), errors = [];
+const wait = async (predicate,label,timeout=15000) => {
+  const end=Date.now()+timeout;
+  while(Date.now()<end){
+    try{const result=await predicate();if(result)return result;}catch(e){
+      if(launchError)throw launchError;
+      if(browser?.exitCode!==null&&browser?.exitCode!==undefined)throw Error('Browser exited: '+log);
+    }
+    await sleep(120);
+  }
+  throw Error('Timed out: '+label+' '+log.slice(-500));
+};
+function cdp(method,params={}){
+  return new Promise((resolve,reject)=>{
+    const id=++sequence;
+    const timeout=setTimeout(()=>{pending.delete(id);reject(Error('DevTools timeout: '+method));},12000);
+    pending.set(id,{resolve,reject,timeout});
+    socket.send(JSON.stringify({id,method,params}));
+  });
+}
+async function evaluate(expression){
+  const response=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});
+  if(response.exceptionDetails)throw Error(response.exceptionDetails.text);
+  return response.result.value;
+}
+async function view(width,height,mobile=false){
+  await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile});
+}
+async function click(selector){
+  await evaluate('document.querySelector('+JSON.stringify(selector)+').click()');
+}
+async function screenshot(name){
+  if(!screenDir)return;
+  mkdirSync(screenDir,{recursive:true});
+  const result=await cdp('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});
+  writeFileSync(join(screenDir,name+'.png'),Buffer.from(result.data,'base64'));
+}
+async function checkTheme(name){
+  await wait(()=>evaluate('document.documentElement.dataset.theme === '+JSON.stringify(name)),name+' theme');
+  const current=await evaluate("(()=>{const panel=document.querySelector('.metric-card'),s=getComputedStyle(panel);return {background:s.backgroundColor,blur:s.backdropFilter,foreground:s.color,canvas:getComputedStyle(document.body).backgroundImage,overflow:document.documentElement.scrollWidth-innerWidth}})()");
+  assert.match(current.canvas,/radial-gradient/);
+  assert.match(current.background,/rgba\(/,name+' glass surface should have alpha');
+  assert.match(current.blur,/blur\(/,name+' glass should use backdrop blur');
+  assert.ok(current.overflow<=1,name+' viewport overflow: '+current.overflow);
+  return current;
+}
+
+try{
+  store.create({target:'AI Lập Trình',title:'Dashboard quality check',priority:'high',text:'Synthetic local browser test. No real AI work.'});
+  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+  const url='http://127.0.0.1:'+server.address().port+'/dashboard';
+  const args=['--headless=new','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check',
+    '--disable-background-networking','--remote-debugging-address=127.0.0.1','--remote-debugging-port=0',
+    '--user-data-dir='+profile,'about:blank'];
+  // Linux CI runs an isolated temporary browser against a synthetic local site.
+  if(process.platform==='linux'&&(process.env.CI||process.getuid?.()===0))args.unshift('--no-sandbox');
+  browser=spawn(executable,args,{stdio:['ignore','ignore','pipe'],windowsHide:true});
+  browser.once('error',e=>{launchError=e;});
+  browser.stderr.on('data',chunk=>{log=(log+chunk.toString()).slice(-2000);});
+  const port=await wait(()=>{if(launchError)throw launchError;const f=join(profile,'DevToolsActivePort');return existsSync(f)&&Number(readFileSync(f,'utf8').split('\n')[0]);},'DevTools port');
+  const page=await wait(async()=>{const r=await fetch('http://127.0.0.1:'+port+'/json/list');return (await r.json()).find(x=>x.type==='page');},'browser page');
+  socket=new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((resolve,reject)=>{socket.addEventListener('open',resolve,{once:true});socket.addEventListener('error',reject,{once:true});});
+  socket.addEventListener('message',event=>{
+    const msg=JSON.parse(event.data);
+    if(msg.method==='Runtime.exceptionThrown')errors.push(msg.params.exceptionDetails.exception?.description||msg.params.exceptionDetails.text);
+    if(msg.id&&pending.has(msg.id)){
+      const item=pending.get(msg.id);pending.delete(msg.id);clearTimeout(item.timeout);
+      if(msg.error)item.reject(Error(msg.error.message));else item.resolve(msg.result);
+    }
+  });
+  await cdp('Runtime.enable');
+  await cdp('Page.enable');
+  await view(1440,1050);
+  await cdp('Page.navigate',{url});
+  await wait(()=>evaluate("document.readyState==='complete' && !!document.getElementById('password') && !document.getElementById('loginScreen').hidden"),'login page');
+  await screenshot('01-login-light');
+  await evaluate("document.getElementById('password').value="+JSON.stringify(password)+";document.querySelector('#loginForm button[type=submit]').click()");
+  await wait(()=>evaluate("!document.getElementById('shell').hidden && document.getElementById('statPending').textContent==='1' && document.querySelectorAll('#overviewAgents .agent-card').length===3"),'authenticated overview');
+  const light=await checkTheme('light');
+  await screenshot('02-overview-light');
+  await click('#themeButton');
+  const dark=await checkTheme('dark');
+  assert.notEqual(dark.background,light.background);
+  assert.notEqual(dark.foreground,light.foreground);
+  await screenshot('03-overview-dark');
+  await click('.nav-link[data-page="tasks"]');
+  await wait(()=>evaluate("!document.getElementById('tasksPage').hidden && !!document.querySelector('#taskRows .row-action')"),'task list');
+  await click('#boardView');
+  await wait(()=>evaluate("!document.getElementById('kanbanContent').hidden && !!document.querySelector('#kanbanBoard .kanban-task')"),'Kanban');
+  await screenshot('04-kanban-dark');
+  await click('#kanbanBoard .kanban-task');
+  await wait(()=>evaluate("document.getElementById('detailDialog').open && document.getElementById('detailHeading').textContent.includes('Dashboard quality check')"),'task detail');
+  await screenshot('05-detail-dark');
+  await click('#detailDialog [data-close]');
+  await click('.nav-link[data-page="overview"]');
+  await view(375,812,true);
+  await wait(()=>evaluate('innerWidth === 375'),'mobile viewport');
+  await checkTheme('dark');
+  assert.ok(await evaluate("document.getElementById('logout').getBoundingClientRect().width>0"),'logout must be reachable on mobile');
+  await screenshot('06-mobile-dark');
+  await click('#themeButton');
+  await checkTheme('light');
+  await screenshot('07-mobile-light');
+  await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-transparency',value:'reduce'}]});
+  if(await evaluate("matchMedia('(prefers-reduced-transparency: reduce)').matches")){
+    const reduced=await evaluate("getComputedStyle(document.querySelector('.metric-card')).backdropFilter");
+    assert.equal(reduced,'none','reduced transparency disables blur');
+  }
+  await click('#logout');
+  await wait(()=>evaluate("document.getElementById('shell').hidden && !document.getElementById('loginScreen').hidden"),'logout');
+  assert.deepEqual(errors,[],'browser runtime exceptions');
+  console.log('BROWSER UI OK: light/dark glass, login, task list, Kanban, detail, 375px mobile, logout');
+}finally{
+  for(const item of pending.values()){clearTimeout(item.timeout);item.reject(Error('Test closed'));}
+  if(socket)socket.close();
+  if(browser&&browser.exitCode===null&&browser.signalCode===null){
+    const done=new Promise(resolve=>browser.once('exit',resolve));browser.kill();
+    await Promise.race([done,sleep(2000)]);
+    if(browser.exitCode===null&&browser.signalCode===null)browser.kill('SIGKILL');
+  }
+  if(server.listening){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+  store.close();
+  try{rmSync(profile,{recursive:true,force:true,maxRetries:5,retryDelay:200});}catch{}
+}

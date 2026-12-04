@@ -4,6 +4,7 @@ import { HttpError } from './store.mjs';
 import { displayForUser, displayName, displayText } from './display.mjs';
 
 const root = new URL('../public/dashboard/', import.meta.url);
+const VERSION = JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version;
 const assets = Object.freeze({
   '/dashboard': ['text/html; charset=utf-8', readFileSync(new URL('index.html', root))],
   '/dashboard/app.js': ['text/javascript; charset=utf-8', readFileSync(new URL('app.js', root))],
@@ -199,7 +200,7 @@ export function createDashboard(store, { password = '', secureCookie = false } =
       }
       if (method === 'GET' && path === '/dashboard/api/diagnostics') {
         const overview = store.dashboardOverview();
-        send(res,200,{version:'1.3.0',uptimeSeconds:Math.floor(process.uptime()),node:process.version,
+        send(res,200,{version:VERSION,uptimeSeconds:Math.floor(process.uptime()),node:process.version,
           time:Date.now(),database:'connected',dashboard:'enabled',pendingDelivery:overview.outboxPending});
         return true;
       }

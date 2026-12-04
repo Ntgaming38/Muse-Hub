@@ -1,4 +1,4 @@
-# Muse AI Hub v1.3.0
+# Muse AI Hub v1.3.1
 
 Hub độc lập dành cho 3 tài khoản Muse AI, hỗ trợ một bot dùng chung hoặc ba bot Discord riêng. Cả ba bot chạy trong **một chương trình, một Bridge và một cơ sở dữ liệu** trên PC hoặc VPS; không cần ba VPS. Không phụ thuộc RAPTOR, Gemini API hay Muse2API. Bridge dùng Node.js, HTTP REST và SQLite (WAL). Mỗi Muse giữ key riêng và chủ động kết nối từ VM ra Bridge.
 
@@ -12,7 +12,10 @@ Cài Node.js **22.13 trở lên** (khuyến nghị Node 24 LTS). Python 3 chỉ 
 npm test
 npm run smoke
 npm run demo
+npm run test:ui
 ```
+
+`npm run test:ui` khởi động máy chủ kiểm thử với SQLite trong RAM và dùng Chrome/Chromium/Edge đã cài đặt (đường dẫn tùy chỉnh: biến CHROME_PATH). Kiểm tra đăng nhập, theme sáng/tối, danh sách, Kanban, chi tiết, mobile 375px và đăng xuất, không gọi Muse thật. Đặt UI_SCREENSHOT_DIR để lưu ảnh chụp kiểm thử.
 
 `npm test` và `npm run smoke` không cần Discord token, Muse hay Internet. Smoke test khởi động Bridge thật với key kiểm thử, xác thực dashboard, chạy chuỗi giao việc → nhận việc → hoàn thành, khởi động lại rồi xác minh dữ liệu SQLite. Demo là 3 Muse giả lập, không gọi AI thật. Kết quả cuối: `Trạng thái cuối: Đã hoàn thành | Số nhiệm vụ: 5`.
 
@@ -121,7 +124,9 @@ Các lệnh cũ `@muse-01`, `@muse-02`, `@muse-03` và `@AI_01`, `@AI_02`, `@AI_
 
 **Từ v1.0.6:** Giao diện Discord (tin nhắn kết quả, webhook, `!status`, `!show`, thông báo và phần dự phòng khi thiếu quyền) và đầu ra `npm run ctl` / `npm run demo` chỉ hiển thị ba tên tiếng Việt. Cả nội dung do Muse tự viết như `AI Lập Trình (muse-02)` cũng được làm sạch thành `AI Lập Trình` khi gửi ra Discord. Nội dung gốc lưu trong SQLite và dữ liệu giao thức REST/connector vẫn giữ nguyên để không làm hỏng API, hàng đợi hoặc nhiệm vụ cũ. Bản vá không thể sửa các tin nhắn đã gửi lên Discord trước khi nâng cấp. Nếu Muse trả mã định danh trong đoạn mã kỹ thuật, phần hiển thị trên Discord cũng sẽ đổi thành tên AI; hãy xem bản gốc qua API nếu cần giữ nguyên mã.
 
-## 4. Dashboard web (v1.3.0)
+## 4. Dashboard web (v1.3.1)
+
+**Glass theme (1.3.1):** giao diện kính mờ sáng/tối với nền gradient lavender–xanh băng và xanh đêm, các panel bán trong suốt, thanh điều hướng nổi, nút gradient và bề mặt đọc chữ có độ đục cao. Trình duyệt không hỗ trợ backdrop-filter hoặc người dùng chọn giảm độ trong suốt sẽ dùng bề mặt đặc. Không cần CDN, font hoặc thư viện mới.
 
 Dashboard chạy **cùng tiến trình Node.js, cùng cổng HTTP** với Bridge và các bot Discord (không cần React build hay hosting riêng). Truy cập **`/dashboard`** sau khi đặt `DASHBOARD_PASSWORD` (mật khẩu *riêng biệt* với `OWNER_API_KEY`, dài ít nhất 16 ký tự). Mặc định dashboard tắt khi không đặt mật khẩu, còn Bridge và Discord hoạt động bình thường.
 

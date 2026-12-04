@@ -37,3 +37,15 @@ jobs:
         run: npm run demo
       - name: Test live HTTP server, dashboard and persistence
         run: npm run smoke
+      - name: Chromium UI smoke (glass themes and responsive layout)
+        if: matrix.node == '24'
+        run: npm run test:ui
+        env:
+          UI_SCREENSHOT_DIR: ${{ runner.temp }}/muse-glass-screens
+      - name: Upload synthetic UI screenshots
+        if: always() && matrix.node == '24'
+        uses: actions/upload-artifact@v4
+        with:
+          name: muse-glass-ui
+          path: ${{ runner.temp }}/muse-glass-screens/
+          if-no-files-found: ignore

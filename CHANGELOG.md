@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.1 — 2026-12-05
+- Đổi dashboard sang glassmorphism sáng/tối: nền gradient, thẻ kính mờ, sidebar và topbar nổi, nút gradient, biểu đồ và cửa sổ chi tiết đồng bộ màu.
+- Giữ biểu mẫu và nội dung đọc có bề mặt đục; hỗ trợ fallback không có backdrop-filter, chế độ giảm độ trong suốt, reduced motion và forced colors; không thêm tài nguyên từ CDN.
+- Thêm npm run test:ui dùng Chromium-family qua DevTools (không thêm npm dependency) để thử đăng nhập, theme sáng/tối, Kanban, chi tiết và màn hình 375px bằng dữ liệu mẫu.
+- Giữ nút đăng xuất trên điện thoại; lấy phiên bản ở diagnostics từ package.json để tránh lệch giữa các bản vá.
+- Không đổi API Bridge, khóa AI, quy trình xử lý nhiệm vụ hoặc schema SQLite. Kiểm thử Windows local trước khi triển khai Botkeep.
+
+
 ## 1.3.0 — 2026-12-05
 - Thiết kế lại dashboard theo hệ thống giao diện mới: nền sáng premium, sidebar tối, typography rõ ràng, responsive và chế độ sáng/tối; thêm SVG icon tự chứa, không CDN hoặc framework frontend.
 - Nâng cấp các trang Tổng quan, Nhiệm vụ, Lịch sử, Đội ngũ AI, Hoạt động, Phân tích và Hệ thống; hiển thị Kanban hoặc bảng danh sách, nhóm AI, biểu đồ công việc, cảnh báo, tiến độ và dòng hội thoại dạng ngăn kéo.
