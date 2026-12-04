@@ -51,9 +51,15 @@ function discordConfig(env) {
 }
 
 export function config(env = process.env) {
-  const keys = { owner: env.OWNER_API_KEY, 'muse-01': env.MUSE_01_KEY, 'muse-02': env.MUSE_02_KEY, 'muse-03': env.MUSE_03_KEY };
+  const key = (current, legacy) => current === undefined || current === null || current === '' ? legacy : current;
+  const keys = {
+    owner: env.OWNER_API_KEY,
+    'muse-01': key(env.AI_QUAN_LY_KEY, env.MUSE_01_KEY),
+    'muse-02': key(env.AI_LAP_TRINH_KEY, env.MUSE_02_KEY),
+    'muse-03': key(env.AI_KIEM_DUYET_KEY, env.MUSE_03_KEY),
+  };
   const values = Object.values(keys);
-  if (values.some(x => typeof x !== 'string' || x.length < 32) || new Set(values).size !== 4) throw Error('Chạy npm run init: cần bốn khóa khác nhau, mỗi khóa dài ít nhất 32 ký tự.');
+  if (values.some(x => typeof x !== 'string' || x.length < 32) || new Set(values).size !== 4) throw Error('Kiểm tra OWNER_API_KEY, AI_QUAN_LY_KEY, AI_LAP_TRINH_KEY và AI_KIEM_DUYET_KEY: cần bốn khóa khác nhau, mỗi khóa dài ít nhất 32 ký tự. Dùng npm run init để tạo cấu hình mới.');
   const port = Number(env.PORT || 8787);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('PORT không hợp lệ');
   return { keys, host: env.HOST || '127.0.0.1', port, dbPath: env.DB_PATH || './data/hub.sqlite', ...discordConfig(env), ownerId: env.DISCORD_OWNER_ID || '', channelId: env.DISCORD_CHANNEL_ID || '', webhookUrl: env.DISCORD_WEBHOOK_URL || '' };

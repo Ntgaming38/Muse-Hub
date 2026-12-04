@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.5 — 2026-12-04
+- Đổi tên ba biến khóa của Hub thành `AI_QUAN_LY_KEY`, `AI_LAP_TRINH_KEY`, `AI_KIEM_DUYET_KEY`, khớp tên vai trò và cú pháp biến môi trường của Node.js.
+- Ưu tiên biến mới có giá trị; tiếp tục đọc từng biến `MUSE_01_KEY`, `MUSE_02_KEY`, `MUSE_03_KEY` tương ứng khi biến mới còn trống. Giữ nguyên giá trị khóa, danh tính API, dữ liệu và cấu hình Discord.
+- Cập nhật `.env.example`, `npm run init` và tài liệu. Khởi tạo mới sinh bốn khóa riêng biệt; file `.env` đã tồn tại vẫn được giữ nguyên.
+- Thêm `npm run rotate-owner` để thay riêng `OWNER_API_KEY` ngay trên máy chạy Hub, không in khóa ra màn hình. Ghi tệp bằng thay thế nguyên tử, giữ các cấu hình khác và cần khởi động lại để áp dụng.
+- Bổ sung kiểm thử cấu hình mới/cũ, khởi tạo không ghi đè và đổi khóa quản trị không làm thay đổi khóa AI hoặc token Discord.
+
 ## 1.0.4 — 2026-12-04
 - Đổi tên hiển thị thành **AI Quản Lý**, **AI Lập Trình**, **AI Kiểm Duyệt** trong bảng trạng thái, hướng dẫn, chi tiết nhiệm vụ, nhãn trả lời và tên webhook.
 - Việt hóa thông báo do Hub tạo, lỗi cấu hình/API, nhật ký khởi động, hướng dẫn kết nối và bản chạy thử. Hiển thị trạng thái hội thoại bằng tiếng Việt.

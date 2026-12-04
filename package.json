@@ -1,11 +1,12 @@
 {
   "name": "muse-ai-hub",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
   "type": "module",
   "engines": {"node": ">=22.13.0"},
   "scripts": {
     "init": "node scripts/init.mjs",
+    "rotate-owner": "node scripts/rotate-owner.mjs",
     "start": "node --env-file-if-exists=.env src/index.mjs",
     "bridge": "node --env-file-if-exists=.env src/index.mjs --bridge-only",
     "test": "node --test",

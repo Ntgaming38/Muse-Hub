@@ -1,4 +1,4 @@
-# Cài connector cho ba Muse — Muse AI Hub v1.0.4
+# Cài connector cho ba Muse — Muse AI Hub v1.0.5
 
 Ba bot Discord có danh tính riêng: **AI Quản Lý**, **AI Lập Trình**, **AI Kiểm Duyệt**. Cả ba Muse vẫn dùng chung một Bridge. Mỗi tài khoản Muse cần được cấu hình và kiểm tra riêng. Hub hiển thị các tên vai trò này trong tin nhắn và webhook; tên hồ sơ bot thực tế cần được chủ sở hữu đặt trong Discord Developer Portal, mã Hub không tự đổi tên tài khoản Discord. Một bot Discord trực tuyến hoặc một tín hiệu kết nối mới chưa chứng minh Muse có thể tự nhận việc, suy luận và trả kết quả.
 
@@ -12,11 +12,15 @@ Cài `muse_connector.py` trong VM của từng tài khoản. Tạo `~/.config/mu
 
 | Tên Muse | Khóa truy cập lấy từ máy chạy Hub |
 |---|---|
-| **AI Quản Lý** | `MUSE_01_KEY` |
-| **AI Lập Trình** | `MUSE_02_KEY` |
-| **AI Kiểm Duyệt** | `MUSE_03_KEY` |
+| **AI Quản Lý** | `AI_QUAN_LY_KEY` |
+| **AI Lập Trình** | `AI_LAP_TRINH_KEY` |
+| **AI Kiểm Duyệt** | `AI_KIEM_DUYET_KEY` |
+
+Các khóa trong bảng do Hub tạo; chúng khác với token bot do Discord cấp. Tên biến `.env` dùng chữ không dấu và dấu gạch dưới, còn tên hiển thị của Muse vẫn là tiếng Việt.
 
 Cả ba dùng cùng `url`. Chỉ nhập key qua cơ chế lưu bí mật của nền tảng, không dán vào chat hoặc GitHub. Nếu dùng biến môi trường, tên mà connector đọc là `MUSE_BRIDGE_URL` và `MUSE_AGENT_KEY`; mỗi VM đặt `MUSE_AGENT_KEY` thành key của đúng Muse đó. Không cấp `OWNER_API_KEY` hay Discord bot token cho Muse. Token của ba bot Discord được giữ ở máy chạy Hub.
+
+Nếu nâng cấp từ tên khóa cũ, trên máy chạy Hub đổi `MUSE_01_KEY` → `AI_QUAN_LY_KEY`, `MUSE_02_KEY` → `AI_LAP_TRINH_KEY`, `MUSE_03_KEY` → `AI_KIEM_DUYET_KEY` và giữ nguyên giá trị. Hub ưu tiên tên mới có giá trị không rỗng; khi tên mới chưa có hoặc để trống, tên cũ vẫn được nhận. Không phải đổi key đang lưu trong VM Muse, không cần đổi database hay cấp lại khóa vì việc đổi tên này. `OWNER_API_KEY` và các biến token Discord giữ nguyên.
 
 Connector vẫn đọc `~/.config/tcg-muse-hub/agent.json` nếu chưa có file cấu hình mới; không cần cấp lại key khi nâng cấp. Biến môi trường được ưu tiên hơn nội dung file. Giữ nguyên cấu hình đang kết nối được.
 

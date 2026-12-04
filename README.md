@@ -1,4 +1,4 @@
-# Muse AI Hub v1.0.4
+# Muse AI Hub v1.0.5
 
 Hub độc lập dành cho 3 tài khoản Muse AI, hỗ trợ một bot dùng chung hoặc ba bot Discord riêng. Cả ba bot chạy trong **một chương trình, một Bridge và một cơ sở dữ liệu** trên PC hoặc VPS; không cần ba VPS. Không phụ thuộc RAPTOR, Gemini API hay Muse2API. Bridge dùng Node.js, HTTP REST và SQLite (WAL). Mỗi Muse giữ key riêng và chủ động kết nối từ VM ra Bridge.
 
@@ -51,9 +51,9 @@ Có thể giữ bot cũ làm AI Quản Lý, chỉ tạo thêm hai ứng dụng/b
 
 | Tên Muse / bot Discord | Token của bot | Key dành cho connector Muse |
 |---|---|---|
-| AI Quản Lý | `DISCORD_01_TOKEN`, hoặc `DISCORD_TOKEN` cũ | `MUSE_01_KEY` |
-| AI Lập Trình | `DISCORD_02_TOKEN` | `MUSE_02_KEY` |
-| AI Kiểm Duyệt | `DISCORD_03_TOKEN` | `MUSE_03_KEY` |
+| AI Quản Lý | `DISCORD_01_TOKEN`, hoặc `DISCORD_TOKEN` cũ | `AI_QUAN_LY_KEY` |
+| AI Lập Trình | `DISCORD_02_TOKEN` | `AI_LAP_TRINH_KEY` |
+| AI Kiểm Duyệt | `DISCORD_03_TOKEN` | `AI_KIEM_DUYET_KEY` |
 
 Cấp năm quyền ở trên cho cả ba bot tại kênh cấu hình. AI Quản Lý là đầu mối nhận lệnh và cần bật **Message Content Intent**; hai bot AI Lập Trình/AI Kiểm Duyệt chỉ gửi kết quả nên không cần bật intent này. Đặt tên ba bot thực tế lần lượt là **AI Quản Lý**, **AI Lập Trình**, **AI Kiểm Duyệt** trong [Discord Developer Portal](https://discord.com/developers/applications) (cổng quản lý ứng dụng Discord). Hub đổi tên hiển thị trong tin nhắn và webhook, không tự đổi hồ sơ bot trên Discord.
 
@@ -62,13 +62,15 @@ Nếu giữ bot cũ làm AI Quản Lý, giữ dòng `DISCORD_TOKEN` hiện có, 
 ```dotenv
 # Dùng token AI Quản Lý cũ trong DISCORD_TOKEN khi để trống dòng này.
 DISCORD_01_TOKEN=
-DISCORD_02_TOKEN=TOKEN_BOT_LAP_TRINH
-DISCORD_03_TOKEN=TOKEN_BOT_KIEM_DUYET
+# Điền token do Discord cấp cho bot AI Lập Trình.
+DISCORD_02_TOKEN=
+# Điền token do Discord cấp cho bot AI Kiểm Duyệt.
+DISCORD_03_TOKEN=
 ```
 
-Các giá trị `TOKEN_BOT_...` chỉ là chỗ giữ chỗ; thay bằng token thực trong `.env`, không đăng chúng vào GitHub hoặc chat. Nếu muốn khai báo rõ cả ba, đặt token AI Quản Lý ở `DISCORD_01_TOKEN`; giá trị đó được ưu tiên hơn `DISCORD_TOKEN`.
+Mẫu trên để trống giá trị; tự điền token thực trong `.env` trên máy chạy Hub, không đăng chúng vào GitHub hoặc chat. Nếu muốn khai báo rõ cả ba, đặt token AI Quản Lý ở `DISCORD_01_TOKEN`; giá trị đó được ưu tiên hơn `DISCORD_TOKEN`.
 
-Khi có bất kỳ token mới nào, Hub yêu cầu **đủ ba token khác nhau**, kể cả AI Quản Lý lấy từ biến cũ. Cấu hình thiếu hoặc trùng bị từ chối để tránh chạy nhầm danh tính. Chế độ ba bot bỏ qua `DISCORD_WEBHOOK_URL`, gửi kết quả bằng đúng tài khoản bot tương ứng. Các key `MUSE_01_KEY`, `MUSE_02_KEY`, `MUSE_03_KEY`, Bridge URL và dữ liệu đang có vẫn dùng tiếp.
+Khi có bất kỳ token mới nào, Hub yêu cầu **đủ ba token khác nhau**, kể cả AI Quản Lý lấy từ biến cũ. Cấu hình thiếu hoặc trùng bị từ chối để tránh chạy nhầm danh tính. Chế độ ba bot bỏ qua `DISCORD_WEBHOOK_URL`, gửi kết quả bằng đúng tài khoản bot tương ứng. Các key `AI_QUAN_LY_KEY`, `AI_LAP_TRINH_KEY`, `AI_KIEM_DUYET_KEY`, Bridge URL và dữ liệu đang có vẫn dùng tiếp.
 
 Chạy **một** tiến trình Hub, không mở ba bản sao chương trình. Chỉ AI Quản Lý tiếp nhận lệnh; một vòng gửi kết quả chung chọn đúng bot theo Muse. Cách này tránh ba bot cùng tạo việc hoặc cùng gửi một kết quả. Lệnh quản lý, phản hồi trạng thái và thông báo hệ thống đi qua AI Quản Lý.
 
@@ -106,7 +108,7 @@ Bot không gửi thông báo “Accepted” cho mỗi tin nhắn. Biểu cảm �
 
 Xem [connector/MUSE_SETUP.md](connector/MUSE_SETUP.md) để cấu hình từng tài khoản và kiểm thử chuỗi **AI Quản Lý → AI Lập Trình → AI Kiểm Duyệt → AI Quản Lý**.
 
-Mỗi tài khoản nhận đúng một key: `MUSE_01_KEY`, `MUSE_02_KEY` hoặc `MUSE_03_KEY`. Không cấp `OWNER_API_KEY` hoặc Discord token cho Muse. Cả ba dùng **cùng Bridge URL**; key quyết định danh tính và hàng đợi. VM Muse không truy cập được `localhost` của PC bạn. Dùng endpoint HTTPS của Hub mà từng VM thực sự truy cập được, như Tailscale Serve khi cả hai phía có tuyến tailnet phù hợp hoặc HTTPS trên VPS.
+Mỗi tài khoản nhận đúng một khóa API do Hub tạo: **AI Quản Lý** dùng `AI_QUAN_LY_KEY`, **AI Lập Trình** dùng `AI_LAP_TRINH_KEY`, **AI Kiểm Duyệt** dùng `AI_KIEM_DUYET_KEY`. Tên biến `.env` viết không dấu, không có khoảng trắng để phù hợp định dạng biến môi trường; tên hiển thị vẫn giữ nguyên tiếng Việt. Các khóa này khác với token bot do Discord cấp. `OWNER_API_KEY` giữ nguyên tên và dành cho chủ sở hữu. Không cấp `OWNER_API_KEY` hoặc Discord token cho Muse. Cả ba dùng **cùng Bridge URL**; key quyết định danh tính và hàng đợi. VM Muse không truy cập được `localhost` của PC bạn. Dùng endpoint HTTPS của Hub mà từng VM thực sự truy cập được, như Tailscale Serve khi cả hai phía có tuyến tailnet phù hợp hoặc HTTPS trên VPS.
 
 Nếu đường tailnet của nền tảng Muse yêu cầu proxy, cấu hình connector dùng đúng proxy đó. Không tự thêm hostname vào `NO_PROXY`: làm vậy có thể bỏ qua tuyến đang hoạt động. Kiểm tra `/health` và `peek` bằng chính Python/đường mạng sẽ chạy hook; trình duyệt truy cập được chưa chứng minh script cũng truy cập được. Giữ kiểm tra chứng chỉ TLS.
 
@@ -180,5 +182,28 @@ npm start
 ```
 
 Không cần chạy lại `npm run init`, không xóa `.env` hoặc `data/`, không cấp lại các key Muse. Nếu `git pull` báo thư mục không phải kho mã Git, bản đang dùng có thể được giải nén từ ZIP: tải mã mới vào thư mục riêng, dừng Hub cũ rồi chuyển `.env` và toàn bộ thư mục `data/` sang bản mới trước khi khởi động. Chỉ chuyển dữ liệu khi tiến trình đã dừng để giữ SQLite/WAL nhất quán. Không chạy hai bản cùng lúc.
+
+### Đổi tên khóa trong `.env` khi nâng cấp lên v1.0.5
+
+| Tên biến mới | Tên cũ vẫn được hỗ trợ |
+|---|---|
+| `AI_QUAN_LY_KEY` | `MUSE_01_KEY` |
+| `AI_LAP_TRINH_KEY` | `MUSE_02_KEY` |
+| `AI_KIEM_DUYET_KEY` | `MUSE_03_KEY` |
+
+Nếu `.env` đang dùng tên cũ, chỉ đổi **tên biến bên trái dấu `=`**, giữ nguyên toàn bộ giá trị khóa bên phải. Khóa đang lưu trong từng VM Muse tiếp tục dùng được; không cần cấp lại khóa, đổi cơ sở dữ liệu hoặc chạy lại `npm run init` chỉ để đổi tên biến.
+
+Biến mới có giá trị không rỗng được ưu tiên; khi biến mới chưa có hoặc để trống, Hub vẫn đọc tên cũ tương ứng. Nếu giữ cả hai tên, bảo đảm hiểu giá trị ở tên mới là giá trị được dùng. Các biến `OWNER_API_KEY`, `DISCORD_TOKEN`, `DISCORD_01_TOKEN`, `DISCORD_02_TOKEN`, `DISCORD_03_TOKEN` không đổi. Trên VM Muse, connector tiếp tục đọc `MUSE_AGENT_KEY` và `MUSE_BRIDGE_URL`, hoặc file `agent.json`; đây là cấu hình phía connector, khác tên các khóa theo vai trò trong `.env` của Hub.
+
+### Đổi khóa chủ sở hữu khi cần
+
+Nếu cần thay khóa chủ sở hữu, dừng Hub rồi chạy tại thư mục dự án đã có `.env`:
+
+```sh
+npm run rotate-owner
+npm start
+```
+
+Lệnh chỉ thay `OWNER_API_KEY` trong `.env` bằng một khóa mới và không in khóa ra màn hình. Các khóa Muse và token Discord đang có được giữ nguyên; lệnh không điền thêm khóa Muse còn thiếu. Nếu `.env` có giá trị được viết trên nhiều dòng, lệnh từ chối và giữ nguyên tệp. Cần khởi động lại Hub để dùng khóa mới. Nếu cấu hình khóa qua biến môi trường của dịch vụ host thay vì `.env`, cập nhật khóa ở nơi đó; lệnh này chỉ sửa file `.env`.
 
 Các kiểm thử trên máy tính dùng kết nối Discord và Muse giả lập, không chứng minh token Discord hoặc hook Muse thật đang hoạt động. Sau khi cấu hình, kiểm tra từng bot nhận đúng vai trò và chạy bài thử phối hợp trong hướng dẫn connector. Khi đưa mã lên GitHub, kiểm tra `git status` để bảo đảm không có `.env`, token, webhook URL hoặc database thực tế.

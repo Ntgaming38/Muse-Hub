@@ -86,3 +86,61 @@ test('adding Discord bots preserves Hub API keys exactly and keeps existing key 
   assert.throws(() => config({ ...base, MUSE_01_KEY: base.MUSE_02_KEY }), /bốn khóa khác nhau/);
   assert.throws(() => config({ ...base, PORT: '0' }), /PORT không hợp lệ/);
 });
+
+test('role-based API key names map to the existing authenticated agent identities', () => {
+  const env = {
+    OWNER_API_KEY: 'o'.repeat(32),
+    AI_QUAN_LY_KEY: 'q'.repeat(32),
+    AI_LAP_TRINH_KEY: 'l'.repeat(32),
+    AI_KIEM_DUYET_KEY: 'k'.repeat(32),
+  };
+  assert.deepEqual(config(env).keys, {
+    owner: env.OWNER_API_KEY,
+    'muse-01': env.AI_QUAN_LY_KEY,
+    'muse-02': env.AI_LAP_TRINH_KEY,
+    'muse-03': env.AI_KIEM_DUYET_KEY,
+  });
+});
+
+test('new and legacy API key variables can be mixed during migration', () => {
+  const manager = 'q'.repeat(32), reviewer = 'k'.repeat(32);
+  const cfg = config({ ...base, AI_QUAN_LY_KEY: manager, AI_KIEM_DUYET_KEY: reviewer });
+  assert.deepEqual(cfg.keys, { owner: base.OWNER_API_KEY, 'muse-01': manager, 'muse-02': base.MUSE_02_KEY, 'muse-03': reviewer });
+});
+
+test('nonempty role-based keys override legacy values without changing their bytes', () => {
+  const manager = ` ${'q'.repeat(32)} `;
+  const developer = 'l'.repeat(32), reviewer = 'k'.repeat(32);
+  const cfg = config({ ...base, AI_QUAN_LY_KEY: manager, AI_LAP_TRINH_KEY: developer, AI_KIEM_DUYET_KEY: reviewer });
+  assert.equal(cfg.keys['muse-01'], manager);
+  assert.equal(cfg.keys['muse-02'], developer);
+  assert.equal(cfg.keys['muse-03'], reviewer);
+  assert.throws(() => config({ ...base, AI_QUAN_LY_KEY: 'too-short' }), /ít nhất 32 ký tự/);
+});
+
+test('empty new API key variables fall back to the corresponding legacy keys', () => {
+  const cfg = config({ ...base, AI_QUAN_LY_KEY: '', AI_LAP_TRINH_KEY: '', AI_KIEM_DUYET_KEY: '' });
+  assert.deepEqual(cfg.keys, { owner: base.OWNER_API_KEY, 'muse-01': base.MUSE_01_KEY, 'muse-02': base.MUSE_02_KEY, 'muse-03': base.MUSE_03_KEY });
+});
+
+test('duplicate effective API keys are rejected across new and legacy variable names', () => {
+  for (const overrides of [
+    { AI_QUAN_LY_KEY: base.MUSE_02_KEY },
+    { AI_QUAN_LY_KEY: base.OWNER_API_KEY },
+    { AI_LAP_TRINH_KEY: 'x'.repeat(32), AI_KIEM_DUYET_KEY: 'x'.repeat(32) },
+  ]) assert.throws(() => config({ ...base, ...overrides }), /bốn khóa khác nhau/);
+});
+
+test('API key validation names the new variables without exposing supplied values', () => {
+  const env = {
+    OWNER_API_KEY: 'PRIVATE_OWNER_VALUE'.repeat(3),
+    AI_QUAN_LY_KEY: 'PRIVATE_MANAGER_VALUE'.repeat(3),
+    AI_LAP_TRINH_KEY: 'PRIVATE_DEVELOPER_VALUE'.repeat(3),
+    AI_KIEM_DUYET_KEY: 'short-value',
+  };
+  assert.throws(() => config(env), error => {
+    for (const name of Object.keys(env)) assert.ok(error.message.includes(name));
+    for (const value of Object.values(env)) assert.ok(!error.message.includes(value));
+    return true;
+  });
+});
