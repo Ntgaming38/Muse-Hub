@@ -1,9 +1,11 @@
 {
   "name": "muse-ai-hub",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "private": true,
   "type": "module",
-  "engines": {"node": ">=22.13.0"},
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
     "init": "node scripts/init.mjs",
     "rotate-owner": "node scripts/rotate-owner.mjs",
@@ -13,5 +15,7 @@
     "demo": "node scripts/demo.mjs",
     "ctl": "node --env-file-if-exists=.env scripts/ctl.mjs"
   },
-  "dependencies": {"discord.js": "^14.18.0"}
+  "dependencies": {
+    "discord.js": "^14.18.0"
+  }
 }

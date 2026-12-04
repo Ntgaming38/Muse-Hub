@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { Store } from '../src/store.mjs';
+import { AGENTS } from '../src/config.mjs';
 import { startDiscord } from '../src/discord.mjs';
 
 const OWNER = '123456789012345678';
@@ -181,7 +182,8 @@ test('each Muse result uses its own bot identity while system notices use Manage
   for (const agent of Object.keys(TOKENS)) {
     const messages = f.client(agent).sent;
     assert.equal(messages.length, 1);
-    assert.equal(messages[0].content, `${agent} result @everyone`);
+    assert.equal(messages[0].content, `${AGENTS[agent].name} result @everyone`);
+    assert.doesNotMatch(messages[0].content, /muse-0[123]|AI_0[123]/i);
     assert.equal(messages[0].reply.messageReference, source.id);
     assert.deepEqual(messages[0].allowedMentions, { parse: [], repliedUser: false });
   }

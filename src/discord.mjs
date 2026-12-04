@@ -1,4 +1,5 @@
 import { AGENTS, resolveAgentId } from './config.mjs';
+import { displayName, displayText } from './display.mjs';
 
 const NAMES = {...Object.fromEntries(Object.entries(AGENTS).map(([k,v])=>[k,v.name])),system:'Hệ thống Muse AI Hub'};
 const CONVERSATION_LABELS = {active:'đang xử lý',finished:'đã hoàn thành',cancelled:'đã hủy'};
@@ -17,8 +18,11 @@ const REACTIONS = {pending:'\u{1F440}',processing:'\u23F3',completed:'\u2705',fa
 const COLORS = {pending:0x5865f2,processing:0xf0b232,completed:0x57f287,failed:0xed4245,cancelled:0x747f8d};
 const mentions={parse:[],repliedUser:false};
 const snowflake=id=>typeof id==='string'&&/^\d{17,20}$/.test(id);
-const send=(channel,content)=>channel.send({content,allowedMentions:mentions});
+const send=(channel,content)=>channel.send({content:displayText(content),allowedMentions:mentions});
 const embed=async(channel,title,description,fields=[],color=0x5865f2)=>{
+  title=displayText(title);
+  description=displayText(description);
+  fields=fields.map(f=>({...f,name:displayText(f.name),value:displayText(f.value)}));
   try{return await channel.send({embeds:[{title,description,fields,color,footer:{text:'Muse AI Hub'},timestamp:new Date().toISOString()}],allowedMentions:mentions});}
   catch(e){if(Number(e.code)!==50013)throw e;return send(channel,`**${title}**\n${description}\n${fields.map(f=>`**${f.name}**\n${f.value}`).join('\n\n')}`.slice(0,2000));}
 };
@@ -90,8 +94,8 @@ export async function syncDiscordFeedback(store,channel,botId,shouldStop=()=>fal
   }
 }
 export async function sendDiscordResult(channel,webhook,m,{showName=true,shouldStop=()=>false}={}){
-  const name=NAMES[m.sender]||m.sender;
-  const chars=Array.from(m.body);
+  const name=displayName(m.sender);
+  const chars=Array.from(displayText(m.body));
   for(let i=0;i<chars.length;i+=800){
     if(shouldStop())return;
     const part=chars.slice(i,i+800).join('');

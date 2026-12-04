@@ -26,6 +26,8 @@ Connector vẫn đọc `~/.config/tcg-muse-hub/agent.json` nếu chưa có file 
 
 Connector Python dùng thư viện chuẩn `urllib` và tôn trọng `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY`. Endpoint HTTPS phải là Hub của bạn. Nếu nền tảng cung cấp một proxy riêng để truy cập tailnet, dùng đúng proxy đó; không thêm hostname vào `NO_PROXY` khi việc đó làm mất tuyến tailnet. Không tắt xác minh chứng chỉ TLS. Thử đường mạng bằng chính Python/connector sẽ chạy trong hook, không suy ra từ việc trình duyệt mở được URL.
 
+Khi giao tiếp với chủ sở hữu hoặc AI khác, **chỉ tự giới thiệu bằng tên tiếng Việt**; không thêm mã nội bộ trong ngoặc sau tên AI. Về mặt kỹ thuật, mã cũ vẫn có thể tồn tại trong JSON `claim`, nhưng chỉ dùng nội bộ để xác định nhiệm vụ. Hub v1.0.6 thay mã cũ trong kết quả hiển thị Discord và bản in CLI, không sửa nguyên văn nội dung lưu trữ hoặc phản hồi REST.
+
 Tên dùng khi giao việc là `AI Quản Lý`, `AI Lập Trình`, `AI Kiểm Duyệt`. Có thể đặt trực tiếp các tên này trong `followups[].to`. Các phản hồi kỹ thuật như `task.agent` và `task.sender` vẫn có thể chứa mã nội bộ `muse-01`, `muse-02`, `muse-03`; tương ứng theo thứ tự ba tên trên. Giữ nguyên các key, đường dẫn cấu hình và cơ sở dữ liệu.
 
 ## 2. Quy trình chung gửi cho từng Muse

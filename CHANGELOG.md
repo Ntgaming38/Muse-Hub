@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.6 — 2026-12-05
+- Loại bỏ mã định danh `muse-01/02/03` và bí danh cũ `AI_01/02/03` khỏi mọi kết quả do Hub hiển thị trong Discord (tin nhắn bot một/ba tài khoản, webhook, embed, `!status`, `!show` và thông báo dự phòng).
+- Chuyển đổi ngay cả nội dung tự do do Muse tạo; gộp hiển thị lặp `AI Lập Trình (muse-02)` thành `AI Lập Trình`. Chuyển đổi trước khi chia tin nhắn dài; giữ nguyên nội dung gốc trong SQLite/REST để bảo toàn ngữ cảnh và tính tương thích.
+- Làm sạch mã cũ ở đầu ra lệnh `npm run ctl` và bản `npm run demo`. Các tên mã nội bộ vẫn dùng cho giao thức/connector; giữ nguyên API, khóa, dữ liệu, quyền và cơ chế định tuyến.
+- Bổ sung kiểm thử đổi tên, webhook, bot riêng/bot dùng chung, trạng thái và fallback khi thiếu quyền; cập nhật tài liệu hướng dẫn các Muse không tự giới thiệu bằng mã kỹ thuật.
+
+
 ## 1.0.5 — 2026-12-04
 - Đổi tên ba biến khóa của Hub thành `AI_QUAN_LY_KEY`, `AI_LAP_TRINH_KEY`, `AI_KIEM_DUYET_KEY`, khớp tên vai trò và cú pháp biến môi trường của Node.js.
 - Ưu tiên biến mới có giá trị; tiếp tục đọc từng biến `MUSE_01_KEY`, `MUSE_02_KEY`, `MUSE_03_KEY` tương ứng khi biến mới còn trống. Giữ nguyên giá trị khóa, danh tính API, dữ liệu và cấu hình Discord.

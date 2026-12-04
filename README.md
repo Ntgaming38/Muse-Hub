@@ -1,4 +1,4 @@
-# Muse AI Hub v1.0.5
+# Muse AI Hub v1.0.6
 
 Hub độc lập dành cho 3 tài khoản Muse AI, hỗ trợ một bot dùng chung hoặc ba bot Discord riêng. Cả ba bot chạy trong **một chương trình, một Bridge và một cơ sở dữ liệu** trên PC hoặc VPS; không cần ba VPS. Không phụ thuộc RAPTOR, Gemini API hay Muse2API. Bridge dùng Node.js, HTTP REST và SQLite (WAL). Mỗi Muse giữ key riêng và chủ động kết nối từ VM ra Bridge.
 
@@ -117,6 +117,8 @@ Ba bot trực tuyến chỉ xác nhận các kết nối Discord. `!status` có 
 Hub đã hỗ trợ `followups`: khi một Muse nộp kết quả, nó có thể tạo nhiệm vụ cho Muse khác trong cùng hội thoại, kèm ngữ cảnh chung. Viết tên bot trong phần trả lời không tự tạo nhiệm vụ. `@all` cũng chỉ tạo ba nhiệm vụ ban đầu, không tự thiết lập lượt phản biện và tổng hợp. Quy trình phối hợp được nêu rõ trong hướng dẫn connector và cần kiểm thử với cả ba Muse thật.
 
 Các lệnh cũ `@muse-01`, `@muse-02`, `@muse-03` và `@AI_01`, `@AI_02`, `@AI_03` vẫn được nhận để tương thích. Mã nội bộ `muse-01`/`muse-02`/`muse-03`, key và dữ liệu cũ được giữ nguyên; không cần đổi key hoặc di chuyển dữ liệu khi đổi tên hiển thị.
+
+**Từ v1.0.6:** Giao diện Discord (tin nhắn kết quả, webhook, `!status`, `!show`, thông báo và phần dự phòng khi thiếu quyền) và đầu ra `npm run ctl` / `npm run demo` chỉ hiển thị ba tên tiếng Việt. Cả nội dung do Muse tự viết như `AI Lập Trình (muse-02)` cũng được làm sạch thành `AI Lập Trình` khi gửi ra Discord. Nội dung gốc lưu trong SQLite và dữ liệu giao thức REST/connector vẫn giữ nguyên để không làm hỏng API, hàng đợi hoặc nhiệm vụ cũ. Bản vá không thể sửa các tin nhắn đã gửi lên Discord trước khi nâng cấp. Nếu Muse trả mã định danh trong đoạn mã kỹ thuật, phần hiển thị trên Discord cũng sẽ đổi thành tên AI; hãy xem bản gốc qua API nếu cần giữ nguyên mã.
 
 ## 4. Giao thức API
 

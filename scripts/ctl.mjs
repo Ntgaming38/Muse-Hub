@@ -1,4 +1,5 @@
+import { displayForUser } from '../src/display.mjs';
 const [cmd,...args]=process.argv.slice(2);const base=process.env.HUB_URL||`http://127.0.0.1:${process.env.PORT||8787}`;let method='GET',path,data;
 if(cmd==='send'){method='POST';path='/v1/owner/conversations';data={target:args[0],text:args.slice(1).join(' ')};}
 else if(cmd==='reply'){method='POST';path='/v1/owner/conversations/'+encodeURIComponent(args[0]||'')+'/reply';data={target:args[1],text:args.slice(2).join(' ')};}else if(cmd==='status')path='/v1/owner/status';else if(cmd==='show')path='/v1/owner/conversations/'+encodeURIComponent(args[0]||'');else if(cmd==='stop'){method='POST';path='/v1/owner/conversations/'+encodeURIComponent(args[0]||'')+'/cancel';}else{console.log('Cách dùng: npm run ctl -- send all "Xin chào" | status | show ID | stop ID');process.exit(1);}
-const res=await fetch(base+path,{method,headers:{Authorization:`Bearer ${process.env.OWNER_API_KEY}`,'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})});console.log(JSON.stringify(await res.json(),null,2));if(!res.ok)process.exitCode=1;
+const res=await fetch(base+path,{method,headers:{Authorization:`Bearer ${process.env.OWNER_API_KEY}`,'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})});console.log(JSON.stringify(displayForUser(await res.json()),null,2));if(!res.ok)process.exitCode=1;
