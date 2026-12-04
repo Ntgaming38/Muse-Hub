@@ -1,7 +1,7 @@
 'use strict';
 
 const $ = id => document.getElementById(id);
-const state = {csrf:'',page:'overview',items:[],offset:0,limit:30,more:true,selected:null,busy:false,clock:null};
+const state = {csrf:'',page:'overview',items:[],offset:0,limit:30,more:true,selected:null,busy:false,mutating:false,clock:null};
 const pageNames = {overview:'Tổng quan',tasks:'Nhiệm vụ',history:'Lịch sử'};
 const statusNames = {pending:'Chờ nhận',processing:'Đang xử lý',completed:'Hoàn thành',failed:'Thất bại',cancelled:'Đã hủy'};
 const nameIcons = {'AI Quản Lý':'♛','AI Lập Trình':'⌘','AI Kiểm Duyệt':'◇'};
@@ -133,6 +133,7 @@ function renderConversations(){
   renderRows('taskRows',state.items.filter(e=>$('taskFilter').value==='all'||e.status===$('taskFilter').value));
   renderRows('historyRows',state.items.filter(e=>['completed','failed','cancelled'].includes(e.status)));
   $('loadMore').hidden=!state.more;
+  $('historyLoadMore').hidden=!state.more;
 }
 async function list({append=false}={}){
   const offset=append?state.items.length:0;
@@ -143,23 +144,28 @@ async function list({append=false}={}){
   state.offset=state.items.length;
   renderConversations();
 }
+async function refreshData() {
+  const limit=Math.min(Math.max(state.items.length,30),100);
+  const previousMore=state.more;
+  const [info,history]=await Promise.all([
+    api('/overview'),
+    api('/conversations?limit='+limit+'&offset=0'),
+  ]);
+  renderAgents(info.agents);
+  renderStats(info.overview);
+  // Keep already loaded older pages and avoid duplicates when a new task arrives.
+  const ids=new Set(history.items.map(item=>item.id));
+  state.items=[...history.items,...state.items.filter(item=>!ids.has(item.id))];
+  state.more=state.items.length>limit?previousMore:history.items.length===limit;
+  state.offset=state.items.length;
+  renderConversations();
+  $('lastUpdated').textContent='Cập nhật '+new Intl.DateTimeFormat('vi-VN',{timeStyle:'short'}).format(new Date(info.serverTime));
+}
 async function refresh() {
-  if (state.busy || $('shell').hidden) return;
+  if (state.busy || state.mutating || $('shell').hidden) return;
   state.busy=true;
-  try {
-    const [info,history]=await Promise.all([
-      api('/overview'),
-      api('/conversations?limit='+Math.min(Math.max(state.items.length,30),100)+'&offset=0'),
-    ]);
-    renderAgents(info.agents);
-    renderStats(info.overview);
-    // Keep paginated position when auto-refreshing; a fresh task appears at the top.
-    state.items=history.items;
-    state.more=history.items.length===Math.min(Math.max(state.offset,30),100);
-    state.offset=state.items.length;
-    renderConversations();
-    $('lastUpdated').textContent='Cập nhật '+new Intl.DateTimeFormat('vi-VN',{timeStyle:'short'}).format(new Date(info.serverTime));
-  } finally {state.busy=false;}
+  try { await refreshData(); }
+  finally { state.busy=false; }
 }
 async function openDetail(id) {
   try {
@@ -187,16 +193,14 @@ async function openDetail(id) {
   } catch (e) {toast(e.message,true);}
 }
 async function mutate(action){
-  if (state.busy) return;
-  state.busy=true;
-  try {await action();await refreshUnlocked();}
-  finally {state.busy=false;}
-}
-async function refreshUnlocked(){
-  const [info,history]=await Promise.all([api('/overview'),api('/conversations?limit=30&offset=0')]);
-  renderAgents(info.agents);renderStats(info.overview);
-  state.items=history.items;state.more=history.items.length===30;state.offset=state.items.length;renderConversations();
-  $('lastUpdated').textContent='Vừa cập nhật';
+  if (state.mutating) throw Error('Đang gửi yêu cầu khác, hãy thử lại.');
+  state.mutating=true;
+  try {
+    // Never silently skip a write while the 12-second background refresh is running.
+    const result=await action();
+    await refreshData();
+    return result;
+  } finally {state.mutating=false;}
 }
 
 $('loginForm').addEventListener('submit',async event=>{
@@ -247,9 +251,11 @@ $('cancelConversation').addEventListener('click',async()=>{
     $('detailDialog').close();toast('Đã hủy nhiệm vụ');
   }catch(e){toast(e.message,true);}
 });
-$('loadMore').addEventListener('click',async()=>{
+async function loadMore(){
   try {await list({append:true});}catch(e){toast(e.message,true);}
-});
+}
+$('loadMore').addEventListener('click',loadMore);
+$('historyLoadMore').addEventListener('click',loadMore);
 (async()=>{
   try{
     const result=await api('/me');

@@ -1,4 +1,4 @@
-# Muse AI Hub v1.1.0
+# Muse AI Hub v1.1.1
 
 Hub độc lập dành cho 3 tài khoản Muse AI, hỗ trợ một bot dùng chung hoặc ba bot Discord riêng. Cả ba bot chạy trong **một chương trình, một Bridge và một cơ sở dữ liệu** trên PC hoặc VPS; không cần ba VPS. Không phụ thuộc RAPTOR, Gemini API hay Muse2API. Bridge dùng Node.js, HTTP REST và SQLite (WAL). Mỗi Muse giữ key riêng và chủ động kết nối từ VM ra Bridge.
 
@@ -10,10 +10,11 @@ Cài Node.js **22.13 trở lên** (khuyến nghị Node 24 LTS). Python 3 chỉ 
 
 ```sh
 npm test
+npm run smoke
 npm run demo
 ```
 
-Hai lệnh này không cần Discord token, Muse, Internet hoặc `npm install`. Demo là 3 Muse giả lập, không gọi AI thật. Kết quả cuối: `Trạng thái cuối: Đã hoàn thành | Số nhiệm vụ: 5`.
+`npm test` và `npm run smoke` không cần Discord token, Muse hay Internet. Smoke test khởi động Bridge thật với key kiểm thử, xác thực dashboard, chạy chuỗi giao việc → nhận việc → hoàn thành, khởi động lại rồi xác minh dữ liệu SQLite. Demo là 3 Muse giả lập, không gọi AI thật. Kết quả cuối: `Trạng thái cuối: Đã hoàn thành | Số nhiệm vụ: 5`.
 
 Khởi động Bridge lưu dữ liệu thật:
 
@@ -132,7 +133,7 @@ Dashboard chạy **cùng tiến trình Node.js, cùng cổng HTTP** với Bridge
 
 Khi chạy local: thêm `DASHBOARD_PASSWORD` vào `.env`, chạy `npm start`, mở `http://127.0.0.1:8787/dashboard`. Nếu đặt `NODE_ENV=production`, chỉ truy cập qua HTTPS để trình duyệt gửi Secure cookie.
 
-**Triển khai Botkeep.cloud:** xem [DEPLOY_BOTKEEP.md](DEPLOY_BOTKEEP.md). Khi triển khai trên Botkeep, `SERVER_PORT` do nền tảng cấp được ưu tiên hơn `PORT` và nếu không đặt HOST, Hub tự bind `0.0.0.0`. Mỗi Muse cần cập nhật URL Bridge sang tên miền HTTPS của Botkeep; nếu hostname truy cập được thì không cần Tailscale.
+**Triển khai Botkeep.cloud:** chỉ thực hiện sau khi GitHub Actions đạt cả Node.js 22 và 24, gồm `npm test`, `npm run smoke`, `npm run demo`; xem [DEPLOY_BOTKEEP.md](DEPLOY_BOTKEEP.md). Khi triển khai trên Botkeep, `SERVER_PORT` do nền tảng cấp được ưu tiên hơn `PORT` và nếu không đặt HOST, Hub tự bind `0.0.0.0`. Mỗi Muse cần cập nhật URL Bridge sang tên miền HTTPS của Botkeep; nếu hostname truy cập được thì không cần Tailscale.
 
 ## 5. Giao thức API
 

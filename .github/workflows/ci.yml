@@ -35,3 +35,5 @@ jobs:
         run: npm test
       - name: Test full agent handoff demonstration
         run: npm run demo
+      - name: Test live HTTP server, dashboard and persistence
+        run: npm run smoke

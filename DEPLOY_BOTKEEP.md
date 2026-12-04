@@ -1,6 +1,15 @@
-# Triển khai Muse AI Hub v1.1.0 trên Botkeep.cloud
+# Triển khai Muse AI Hub v1.1.1 trên Botkeep.cloud
 
 Muse AI Hub là **một ứng dụng Node.js**: cùng tiến trình chạy bot Discord, REST Bridge cho ba Muse và dashboard quản trị. Không cần thêm proxy/VPS riêng nếu Botkeep cấp HTTPS domain cho ứng dụng.
+
+## 0. Điều kiện trước khi triển khai
+
+1. Xác minh GitHub Actions trên `main` đã chạy xanh cả **Node.js 22 và Node.js 24**, bao gồm `npm test`, `npm run smoke`, `npm run demo`.
+2. Đảm bảo đã có phương án **lưu SQLite bền vững** và sao lưu dữ liệu.
+3. Chuẩn bị HTTPS domain, các biến Environment/Secrets, không chia sẻ khóa qua chat.
+4. Dừng Hub trên Windows hoặc có kế hoạch chuyển đổi rõ ràng, không cho hai Hub đồng thời nhận cùng nhiệm vụ.
+
+Không deploy nếu bài kiểm thử chưa đạt hoặc chưa xác nhận lưu trữ bền vững.
 
 ## 1. Đưa mã từ GitHub vào Botkeep
 

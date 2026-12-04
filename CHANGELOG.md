@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1 — 2026-12-05
+- Fix giao diện dashboard: các lệnh tạo/giao tiếp/hủy nhiệm vụ không bị bỏ qua khi tác vụ tự tải trạng thái đang chạy, tránh báo thành công sai.
+- Giữ những trang lịch sử đã tải khi hệ thống làm mới dữ liệu sau mỗi 12 giây và cho phép tải thêm lịch sử hội thoại.
+- Thêm kiểm thử tích hợp chạy ứng dụng thật qua HTTP, thực hiện đăng nhập, giao việc, Muse nhận/hoàn thành, khởi động lại và xác minh SQLite bền vững.
+- Thêm GitHub Actions kiểm tra mã nguồn trên Node 22/24; đây là bước kiểm thử trước khi triển khai Botkeep.
+
+
 ## 1.1.0 — 2026-12-05
 - Thêm dashboard web responsive tại `/dashboard`: đăng nhập quản trị riêng, tổng quan 3 AI, thống kê công việc, danh sách/lịch sử hội thoại, xem kết quả, tạo/giao tiếp và hủy nhiệm vụ.
 - Tái sử dụng Bridge và SQLite hiện tại; thêm truy vấn tổng quan và phân trang lịch sử, không đổi schema dữ liệu cũ hay giao thức kết nối Muse. Tên hiển thị không dùng mã nội bộ.
