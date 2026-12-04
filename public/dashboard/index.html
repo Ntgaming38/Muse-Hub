@@ -1,148 +1,221 @@
 <!doctype html>
-<html lang="vi" data-theme="dark">
+<html lang="vi" data-theme="light">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#0b1020">
-  <meta name="color-scheme" content="dark light">
-  <meta name="description" content="Bảng điều khiển Muse AI Hub">
-  <title>Muse AI Hub • Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8fc">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Muse AI Hub — trung tâm quản trị và điều phối nhóm AI">
+  <title>Muse AI Hub — Control Center</title>
   <link rel="stylesheet" href="/dashboard/app.css">
   <script src="/dashboard/app.js" defer></script>
 </head>
 <body>
-  <section id="loginScreen" class="login-screen">
-    <div class="login-card">
-      <div class="brand-mark large">M</div>
-      <div class="eyebrow">MUSE AI HUB</div>
-      <h1>Trung tâm điều khiển</h1>
-      <p>Đăng nhập để quản lý đội ngũ AI và hàng đợi công việc.</p>
-      <form id="loginForm">
-        <label for="password">Mật khẩu quản trị</label>
-        <input id="password" name="password" type="password" autocomplete="current-password" required autofocus placeholder="Nhập mật khẩu dashboard">
-        <button class="btn primary full" type="submit">Đăng nhập <span aria-hidden="true">→</span></button>
-      </form>
-      <p id="loginError" class="login-error" role="alert"></p>
-      <p class="tiny">Kết nối được bảo vệ bằng phiên đăng nhập riêng. Không nhập API Key của Muse tại đây.</p>
+  <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M17 5a3 3 0 0 1 0 6M17 15a5 5 0 0 1 4 5"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20V8M2 20h22"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1M18.4 5.6l-2.1 2.1m-8.6 8.6-2.1 2.1"/><circle cx="12" cy="12" r="4"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5 9a8 8 0 0 1 14-2l1 5M4 12l1 5a8 8 0 0 0 14-2"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42M6.35 17.65l-1.42 1.42"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 13.5A8.5 8.5 0 0 1 10.5 3.5 8.5 8.5 0 1 0 20.5 13.5Z"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v14m-5-5 5 5 5-5M4 20h16"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5m0 4h.01"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="m16 3 5 5-4 1-3 5 2 3-5 1-5-5 2-3-5-5 5 2 5-3 3-1ZM11 18l-7 4"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="7" y="7" width="13" height="13" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-message" viewBox="0 0 24 24"><path d="M21 11a8 8 0 0 1-8 8H7l-4 3v-7a8 8 0 1 1 18-4Z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2 20 6v6c0 5-3 8-8 10-5-2-8-5-8-10V6Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-16-3 20"/></symbol>
+    <symbol id="i-crown" viewBox="0 0 24 24"><path d="m3 7 4 5 5-8 5 8 4-5-2 12H5L3 7Zm2 15h14"/></symbol>
+    <symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18m6-18v18"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+    <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v7c0 4 18 4 18 0V5M3 12v7c0 4 18 4 18 0v-7"/></symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M5 3h14v18l-7-4-7 4V3Z"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></symbol>
+  </svg>
+
+  <section class="login-screen" id="loginScreen" aria-label="Đăng nhập">
+    <div class="login-story">
+      <div class="story-top"><span class="brand-glyph">M</span><span>MUSE <strong>AI HUB</strong></span></div>
+      <div class="story-content"><span class="story-overline">WORK BETTER, TOGETHER</span><h1>Một không gian.<br><em>Ba trí tuệ.</em><br>Vô vàn khả năng.</h1>
+        <p>Điều hành nhóm AI, theo dõi tiến độ và giữ mọi cuộc hội thoại trong một trải nghiệm thống nhất.</p>
+        <div class="story-agents"><span class="story-agent">01 <strong>Quản Lý</strong></span><span class="story-agent">02 <strong>Lập Trình</strong></span><span class="story-agent">03 <strong>Kiểm Duyệt</strong></span></div>
+      </div>
+      <div class="story-bottom">MUSE HUB <span>•</span> CONTROL CENTER 1.3</div>
+      <div class="story-orbit orbit-one"></div><div class="story-orbit orbit-two"></div><div class="story-orbit orbit-three"></div>
+    </div>
+    <div class="login-form-panel">
+      <div class="login-form-card"><span class="login-mark">✦</span><span class="eyebrow">KHÔNG GIAN QUẢN TRỊ</span>
+        <h2>Chào mừng trở lại.</h2><p>Đăng nhập bằng mật khẩu dashboard của bạn để tiếp tục.</p>
+        <form id="loginForm"><label for="password">Mật khẩu quản trị</label><input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Nhập mật khẩu của bạn">
+          <button class="btn btn-primary full" type="submit">Đăng nhập <svg class="ico"><use href="#i-arrow"></use></svg></button>
+        </form>
+        <p id="loginError" class="form-error" role="alert"></p>
+        <div class="login-assurance"><svg class="ico"><use href="#i-shield"></use></svg> Phiên đăng nhập riêng, không dùng API key của AI.</div>
+      </div>
     </div>
   </section>
 
-  <div id="shell" class="shell" hidden>
-    <aside class="sidebar">
-      <div class="brand"><div class="brand-mark">M</div><div><strong>Muse AI Hub</strong><small>Control center · v1.2.0</small></div></div>
-      <p class="sidebar-label">KHÔNG GIAN LÀM VIỆC</p>
-      <nav class="nav" aria-label="Điều hướng">
-        <button class="nav-item active" data-page="overview" type="button"><span class="nav-icon">◫</span> Tổng quan</button>
-        <button class="nav-item" data-page="tasks" type="button"><span class="nav-icon">▤</span> Nhiệm vụ</button>
-        <button class="nav-item" data-page="history" type="button"><span class="nav-icon">◷</span> Lịch sử</button>
-        <button class="nav-item" data-page="analytics" type="button"><span class="nav-icon">▥</span> Phân tích</button>
-        <button class="nav-item" data-page="activity" type="button"><span class="nav-icon">≋</span> Hoạt động</button>
-        <button class="nav-item" data-page="system" type="button"><span class="nav-icon">⚙</span> Hệ thống</button>
+  <div class="app-shell" id="shell" hidden>
+    <aside class="sidebar" aria-label="Thanh điều hướng chính">
+      <div class="side-brand"><div class="side-mark">M<span>·</span></div><div><strong>Muse Hub</strong><span>Control workspace</span></div></div>
+      <div class="workspace-switch"><span class="workspace-avatar">MH</span><span class="workspace-name">Không gian làm việc <small>Nhóm AI của bạn</small></span><span class="switch-dot"></span></div>
+      <nav class="sidebar-nav" aria-label="Các trang quản trị">
+        <span class="nav-group-label">LÀM VIỆC</span>
+        <button type="button" class="nav-link active" data-page="overview"><svg class="ico"><use href="#i-grid"></use></svg> Tổng quan</button>
+        <button type="button" class="nav-link" data-page="tasks"><svg class="ico"><use href="#i-list"></use></svg> Nhiệm vụ <span id="navPending" class="nav-count" hidden>0</span></button>
+        <button type="button" class="nav-link" data-page="history"><svg class="ico"><use href="#i-clock"></use></svg> Lịch sử</button>
+        <span class="nav-group-label">ĐIỀU PHỐI</span>
+        <button type="button" class="nav-link" data-page="agents"><svg class="ico"><use href="#i-users"></use></svg> Đội ngũ AI</button>
+        <button type="button" class="nav-link" data-page="activity"><svg class="ico"><use href="#i-activity"></use></svg> Hoạt động</button>
+        <button type="button" class="nav-link" data-page="analytics"><svg class="ico"><use href="#i-chart"></use></svg> Phân tích</button>
+        <span class="nav-group-label">HỆ THỐNG</span>
+        <button type="button" class="nav-link" data-page="system"><svg class="ico"><use href="#i-settings"></use></svg> Cài đặt &amp; hệ thống</button>
       </nav>
-      <div class="sidebar-bottom">
-        <div class="aside-panel"><span class="pulse-dot"></span><div><strong>Bridge đang hoạt động</strong><small>HTTP API • SQLite • Discord</small></div></div>
-        <button id="logout" class="logout" type="button">↩ Đăng xuất</button>
+      <div class="side-bottom">
+        <div class="connection-card"><span class="connection-dot"></span><div><strong>Hub đang hoạt động</strong><small>Bridge &amp; SQLite</small></div><svg class="ico"><use href="#i-chevron"></use></svg></div>
+        <button type="button" id="logout" class="side-logout"><span class="owner-avatar">O</span><span><strong>Chủ sở hữu</strong><small>Đăng xuất khỏi dashboard</small></span><svg class="ico"><use href="#i-arrow"></use></svg></button>
       </div>
     </aside>
-    <div class="workspace">
+
+    <div class="main-column">
       <header class="topbar">
-        <div><span class="breadcrumb">Muse AI Hub</span> <span class="slash">/</span> <span id="breadcrumb">Tổng quan</span></div>
-        <div class="top-actions"><span class="time" id="lastUpdated">Đang tải...</span>
-          <button id="refreshButton" class="top-icon-button" type="button" title="Làm mới dữ liệu" aria-label="Làm mới">⟳</button>
-          <button id="themeButton" class="top-icon-button" type="button" title="Đổi giao diện sáng/tối" aria-label="Đổi giao diện sáng/tối">☀</button>
-          <span class="user-chip">● Chủ sở hữu</span></div>
+        <div class="breadcrumb"><span>Muse Hub</span><svg class="ico"><use href="#i-chevron"></use></svg><strong id="breadcrumb">Tổng quan</strong></div>
+        <div class="header-actions">
+          <button type="button" id="globalSearch" class="global-search"><svg class="ico"><use href="#i-search"></use></svg> <span>Tìm nhiệm vụ...</span><kbd>Ctrl K</kbd></button>
+          <span class="header-divider"></span>
+          <span class="updated-label" id="lastUpdated">Đang tải</span>
+          <button type="button" id="refreshButton" class="icon-btn" aria-label="Làm mới dữ liệu" title="Làm mới dữ liệu"><svg class="ico"><use href="#i-refresh"></use></svg></button>
+          <button type="button" id="themeButton" class="icon-btn" aria-label="Đổi giao diện sáng tối" title="Đổi giao diện sáng tối"><svg class="ico theme-icon"><use href="#i-moon"></use></svg></button>
+          <button type="button" class="header-user" title="Chủ sở hữu"><span>O</span></button>
+        </div>
       </header>
-      <main class="content">
-        <section id="overviewPage" class="page">
-          <div class="hero">
-            <div><span class="eyebrow">DASHBOARD / TỔNG QUAN</span><h1>Chào mừng trở lại <span class="wave">✦</span></h1><p>Toàn bộ đội ngũ AI, nhiệm vụ và hội thoại trong một nơi.</p>
-            <div class="hero-meta"><span class="live-dot"></span> Hệ thống đang theo dõi <span>·</span><span id="heroSession">Dữ liệu được cập nhật tự động</span></div></div>
-            <button class="btn primary" data-create type="button">＋ Giao nhiệm vụ</button>
+
+      <main class="content" id="mainContent">
+        <section class="page" id="overviewPage">
+          <div class="page-lead"><div><span class="eyebrow"><span class="tiny-dot"></span> TRUNG TÂM ĐIỀU HÀNH</span><h1>Toàn cảnh Muse Hub<span class="title-spark">✦</span></h1><p>Mọi thông tin về nhóm AI, công việc và tiến độ — tất cả trong một nơi.</p></div><div class="lead-buttons"><button type="button" class="btn btn-secondary" id="overviewExport"><svg class="ico"><use href="#i-down"></use></svg> Xuất dữ liệu</button><button type="button" class="btn btn-primary" data-create><svg class="ico"><use href="#i-plus"></use></svg> Giao nhiệm vụ mới</button></div></div>
+          <div id="overviewNotice" class="system-notice" hidden></div>
+          <div class="metrics-grid">
+            <article class="metric-card"><div class="metric-top"><span>Đang chờ xử lý</span><span class="metric-symbol purple"><svg class="ico"><use href="#i-clock"></use></svg></span></div><strong id="statPending">—</strong><p>Trong hàng đợi của các AI</p><span class="metric-rule purple"></span></article>
+            <article class="metric-card"><div class="metric-top"><span>Đang thực hiện</span><span class="metric-symbol blue"><svg class="ico"><use href="#i-activity"></use></svg></span></div><strong id="statProcessing">—</strong><p>Đã được Muse nhận</p><span class="metric-rule blue"></span></article>
+            <article class="metric-card"><div class="metric-top"><span>Đã hoàn thành</span><span class="metric-symbol green"><svg class="ico"><use href="#i-check"></use></svg></span></div><strong id="statCompleted">—</strong><p>Tổng nhiệm vụ thành công</p><span class="metric-rule green"></span></article>
+            <article class="metric-card"><div class="metric-top"><span>Cần xem lại</span><span class="metric-symbol rose"><svg class="ico"><use href="#i-alert"></use></svg></span></div><strong id="statFailed">—</strong><p>Nhiệm vụ đã thất bại</p><span class="metric-rule rose"></span></article>
           </div>
-          <div class="stat-grid">
-            <div class="stat-card"><span class="stat-label">Nhiệm vụ chờ</span><strong id="statPending">—</strong><span class="stat-sub">Trong hàng đợi</span><span class="stat-glyph">◷</span></div>
-            <div class="stat-card"><span class="stat-label">Đang thực hiện</span><strong id="statProcessing">—</strong><span class="stat-sub">Đang được nhận</span><span class="stat-glyph">◈</span></div>
-            <div class="stat-card"><span class="stat-label">Đã hoàn thành</span><strong id="statCompleted">—</strong><span class="stat-sub">Nhiệm vụ hoàn tất</span><span class="stat-glyph">✓</span></div>
-            <div class="stat-card"><span class="stat-label">Thất bại</span><strong id="statFailed">—</strong><span class="stat-sub">Cần xem lại</span><span class="stat-glyph">!</span></div>
+          <div class="section-heading"><div><h2>Đội ngũ của bạn</h2><p>Tín hiệu kết nối và khối lượng công việc hiện tại</p></div><button class="link-btn" data-page="agents" type="button">Xem đội ngũ <svg class="ico"><use href="#i-arrow"></use></svg></button></div>
+          <div class="agents-row" id="overviewAgents"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+          <div class="overview-lower">
+            <section class="panel chart-panel"><div class="panel-head"><div><h2>Nhịp độ công việc</h2><p>Nhiệm vụ được tạo trong 7 ngày gần đây (UTC)</p></div><button class="icon-btn" data-page="analytics" type="button" aria-label="Mở phân tích"><svg class="ico"><use href="#i-chevron"></use></svg></button></div><div class="daily-chart" id="overviewChart"></div></section>
+            <section class="panel alerts-panel"><div class="panel-head"><div><h2>Điểm cần chú ý</h2><p>Tín hiệu cần theo dõi</p></div><span class="pill pill-neutral">Trực tiếp</span></div><div class="alerts-list" id="alertList"></div></section>
           </div>
-          <div class="section-heading"><div><h2>Đội ngũ AI</h2><p>Tín hiệu kết nối và trạng thái công việc thực tế</p></div><span class="hint">Tự cập nhật mỗi 12 giây</span></div>
-          <div class="agent-grid" id="agents"></div>
-          <div class="operations-grid">
-            <div class="glass-panel">
-              <div class="panel-heading"><div><h2>Nhịp độ công việc</h2><p>Số nhiệm vụ được tạo theo ngày</p></div><button type="button" class="text-button" data-page="analytics">Chi tiết →</button></div>
-              <div id="overviewChart" class="chart-bars" aria-label="Biểu đồ nhiệm vụ theo ngày"></div>
+          <div class="section-heading"><div><h2>Công việc gần đây</h2><p>Những hội thoại mới nhất trong hệ thống</p></div><button class="link-btn" type="button" data-page="tasks">Tất cả nhiệm vụ <svg class="ico"><use href="#i-arrow"></use></svg></button></div>
+          <div class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>NHIỆM VỤ</th><th>AI THAM GIA</th><th>TRẠNG THÁI</th><th>ƯU TIÊN</th><th>THỜI GIAN</th><th></th></tr></thead><tbody id="recentRows"></tbody></table></div></div>
+        </section>
+
+        <section class="page" id="tasksPage" hidden>
+          <div class="page-lead"><div><span class="eyebrow">TASK WORKSPACE</span><h1>Quản lý nhiệm vụ</h1><p>Tìm kiếm, sắp xếp, theo dõi và giao việc tiếp trong một luồng.</p></div><button class="btn btn-primary" data-create type="button"><svg class="ico"><use href="#i-plus"></use></svg> Nhiệm vụ mới</button></div>
+          <div class="panel work-panel">
+            <div class="work-topbar"><div class="view-tabs" role="group" aria-label="Kiểu hiển thị"><button type="button" id="listView" class="view-tab active" aria-pressed="true"><svg class="ico"><use href="#i-list"></use></svg> Danh sách</button><button type="button" id="boardView" class="view-tab" aria-pressed="false"><svg class="ico"><use href="#i-board"></use></svg> Bảng Kanban</button></div><div class="work-tools"><button type="button" class="btn btn-secondary" id="exportButton"><svg class="ico"><use href="#i-down"></use></svg> Xuất CSV</button></div></div>
+            <div class="filters">
+              <label class="search-input"><svg class="ico"><use href="#i-search"></use></svg><input id="taskSearch" type="search" maxlength="120" placeholder="Tìm nhiệm vụ, câu trả lời, ghi chú..." aria-label="Tìm nhiệm vụ"></label>
+              <select id="taskFilter" aria-label="Lọc theo trạng thái"><option value="all">Mọi trạng thái</option><option value="pending">Đang chờ</option><option value="processing">Đang làm</option><option value="completed">Hoàn thành</option><option value="failed">Thất bại</option><option value="cancelled">Đã hủy</option></select>
+              <select id="agentFilter" aria-label="Lọc theo AI"><option value="all">Tất cả AI</option><option value="AI Quản Lý">AI Quản Lý</option><option value="AI Lập Trình">AI Lập Trình</option><option value="AI Kiểm Duyệt">AI Kiểm Duyệt</option></select>
+              <select id="priorityFilter" aria-label="Lọc ưu tiên"><option value="all">Mọi ưu tiên</option><option value="high">Cao</option><option value="normal">Bình thường</option><option value="low">Thấp</option></select>
+              <select id="sortFilter" aria-label="Sắp xếp"><option value="recent">Mới nhất</option><option value="oldest">Cũ nhất</option><option value="priority">Ưu tiên trước</option></select>
+              <button id="pinnedFilter" class="btn btn-filter" type="button" aria-pressed="false"><svg class="ico"><use href="#i-pin"></use></svg> Đã ghim</button>
             </div>
-            <div class="glass-panel">
-              <div class="panel-heading"><div><h2>Cảnh báo vận hành</h2><p>Theo dõi hàng đợi và hoạt động AI</p></div></div>
-              <div id="alerts" class="alert-stack" role="status"></div>
-            </div>
+            <div class="results-bar"><span id="taskTotal">Đang tải nhiệm vụ...</span><button id="clearFilters" class="link-btn" type="button">Xóa bộ lọc</button></div>
+            <div id="listContent" class="table-scroll"><table><thead><tr><th>NHIỆM VỤ</th><th>AI THAM GIA</th><th>TRẠNG THÁI</th><th>ƯU TIÊN</th><th>THỜI GIAN</th><th></th></tr></thead><tbody id="taskRows"></tbody></table></div>
+            <div id="kanbanContent" class="kanban-wrap" hidden><div id="kanbanBoard" class="kanban-board"></div></div>
+            <div class="list-footer"><span id="listSummary"></span><button id="loadMore" class="btn btn-secondary" type="button">Tải thêm nhiệm vụ</button></div>
           </div>
-          <div class="section-heading"><div><h2>Nhiệm vụ gần đây</h2><p>Các yêu cầu mới nhất trong hệ thống</p></div><button class="text-button" data-page="tasks" type="button">Xem tất cả →</button></div>
-          <div class="table-card"><div class="table-wrap"><table><thead><tr><th>Yêu cầu</th><th>Trạng thái</th><th>Tiến độ</th><th>Thời gian</th><th></th></tr></thead><tbody id="recentRows"></tbody></table></div></div>
         </section>
-        <section id="tasksPage" class="page" hidden>
-          <div class="page-heading"><div><span class="eyebrow">QUẢN LÝ CÔNG VIỆC</span><h1>Nhiệm vụ</h1><p>Giao việc, tìm kiếm và xử lý toàn bộ nhiệm vụ của nhóm AI.</p></div><button class="btn primary" data-create type="button">＋ Giao nhiệm vụ</button></div>
-          <div class="toolbar filters">
-            <div class="filter-field grow"><label for="taskSearch">Tìm kiếm</label><input id="taskSearch" type="search" placeholder="Tìm nội dung hoặc ID hội thoại..." maxlength="120" autocomplete="off"></div>
-            <div class="filter-field"><label for="taskFilter">Trạng thái</label><select id="taskFilter"><option value="all">Tất cả</option><option value="pending">Chờ nhận</option><option value="processing">Đang xử lý</option><option value="completed">Hoàn thành</option><option value="failed">Thất bại</option><option value="cancelled">Đã hủy</option></select></div>
-            <div class="filter-field"><label for="agentFilter">AI</label><select id="agentFilter"><option value="all">Tất cả AI</option><option value="AI Quản Lý">AI Quản Lý</option><option value="AI Lập Trình">AI Lập Trình</option><option value="AI Kiểm Duyệt">AI Kiểm Duyệt</option></select></div>
-            <button id="exportButton" type="button" class="btn ghost">↓ Xuất CSV</button>
+
+        <section class="page" id="historyPage" hidden>
+          <div class="page-lead"><div><span class="eyebrow">ARCHIVE / HISTORY</span><h1>Lịch sử hội thoại</h1><p>Các phiên làm việc đã hoàn tất, thất bại hoặc hủy, luôn có thể tra cứu lại.</p></div><button type="button" id="historyExport" class="btn btn-secondary"><svg class="ico"><use href="#i-down"></use></svg> Xuất lịch sử</button></div>
+          <div class="panel table-panel"><div class="table-scroll"><table><thead><tr><th>NHIỆM VỤ</th><th>AI THAM GIA</th><th>TRẠNG THÁI</th><th>ƯU TIÊN</th><th>THỜI GIAN</th><th></th></tr></thead><tbody id="historyRows"></tbody></table></div><div class="list-footer"><span id="historyCount">Lịch sử</span><button type="button" id="historyLoadMore" class="btn btn-secondary">Tải thêm</button></div></div>
+        </section>
+
+        <section class="page" id="agentsPage" hidden>
+          <div class="page-lead"><div><span class="eyebrow">TEAM / MULTI AGENT</span><h1>Đội ngũ AI</h1><p>Ba vai trò, ba hàng đợi độc lập — cộng tác trong một Hub.</p></div><button type="button" class="btn btn-primary" data-create><svg class="ico"><use href="#i-plus"></use></svg> Giao việc</button></div>
+          <div id="agentsGrid" class="agents-detail-grid"></div>
+          <div class="panel process-panel"><div class="panel-head"><div><h2>Cách nhóm phối hợp</h2><p>Mỗi AI chỉ xử lý những nhiệm vụ đã được giao đúng vai trò.</p></div></div><div class="process-steps"><div><span class="process-num">01</span><strong>AI Quản Lý</strong><small>Phân tích, điều phối, chia việc</small></div><svg class="ico"><use href="#i-arrow"></use></svg><div><span class="process-num">02</span><strong>AI Lập Trình</strong><small>Triển khai và xử lý kỹ thuật</small></div><svg class="ico"><use href="#i-arrow"></use></svg><div><span class="process-num">03</span><strong>AI Kiểm Duyệt</strong><small>Rà soát chất lượng, phản biện</small></div></div></div>
+        </section>
+
+        <section class="page" id="activityPage" hidden>
+          <div class="page-lead"><div><span class="eyebrow">ACTIVITY STREAM</span><h1>Dòng hoạt động</h1><p>Theo dõi thông điệp và chuyển giao công việc mới nhất.</p></div><button id="activityRefresh" type="button" class="btn btn-secondary"><svg class="ico"><use href="#i-refresh"></use></svg> Làm mới</button></div>
+          <div class="panel activity-panel"><div id="activityFeed" class="activity-feed"></div></div>
+        </section>
+
+        <section class="page" id="analyticsPage" hidden>
+          <div class="page-lead"><div><span class="eyebrow">WORKSPACE INSIGHTS</span><h1>Phân tích hiệu suất</h1><p>Dữ liệu thực từ hàng đợi và lịch sử SQLite của Muse Hub.</p></div><select id="analyticsDays" class="period-select" aria-label="Khoảng thời gian thống kê"><option value="7">7 ngày qua</option><option value="14">14 ngày qua</option><option value="30">30 ngày qua</option></select></div>
+          <div class="analytics-layout">
+            <section class="panel chart-panel"><div class="panel-head"><div><h2>Xu hướng nhiệm vụ</h2><p>Khối lượng được tạo theo ngày (UTC)</p></div><span class="pill pill-neutral">Thời gian thực</span></div><div id="analyticsChart" class="daily-chart chart-tall"></div></section>
+            <section class="panel distribution-panel"><div class="panel-head"><div><h2>Phân bố trạng thái</h2><p>Tính trên tất cả nhiệm vụ</p></div></div><div id="statusDistribution" class="distribution-list"></div></section>
           </div>
-          <div class="table-summary"><span id="taskTotal">Đang tải nhiệm vụ...</span><span>Nhấp Chi tiết để xem công việc và giao tiếp</span></div>
-          <div class="table-card"><div class="table-wrap"><table><thead><tr><th>Yêu cầu</th><th>Trạng thái</th><th>Tiến độ</th><th>Thời gian</th><th></th></tr></thead><tbody id="taskRows"></tbody></table></div></div>
-          <button id="loadMore" class="btn ghost load-more" type="button">Tải thêm hội thoại</button>
+          <section class="panel analytics-agents"><div class="panel-head"><div><h2>Khối lượng theo AI</h2><p>Số nhiệm vụ của mỗi thành viên</p></div></div><div id="agentWorkload" class="workload-list"></div></section>
         </section>
-        <section id="historyPage" class="page" hidden>
-          <div class="page-heading"><div><span class="eyebrow">NHẬT KÝ / LƯU TRỮ</span><h1>Lịch sử hội thoại</h1><p>Tra cứu hội thoại, những lần chuyển giao và kết quả lưu trữ.</p></div></div>
-          <div class="table-card"><div class="table-wrap"><table><thead><tr><th>Yêu cầu</th><th>Trạng thái</th><th>Tiến độ</th><th>Thời gian</th><th></th></tr></thead><tbody id="historyRows"></tbody></table></div></div>
-          <button id="historyLoadMore" class="btn ghost load-more" type="button">Tải thêm lịch sử</button>
-          <p class="hint-note">Lịch sử được lưu trong SQLite. Có thể tìm kiếm đầy đủ hơn ở trang Nhiệm vụ.</p>
-        </section>
-        <section id="analyticsPage" class="page" hidden>
-          <div class="page-heading"><div><span class="eyebrow">SỐ LIỆU / THỐNG KÊ</span><h1>Phân tích hoạt động</h1><p>Hiệu suất và khối lượng công việc của nhóm AI.</p></div>
-            <div class="filter-field"><label for="analyticsDays">Khoảng thời gian</label><select id="analyticsDays"><option value="7">7 ngày</option><option value="14">14 ngày</option><option value="30">30 ngày</option></select></div>
-          </div>
-          <div class="analytics-grid">
-            <div class="glass-panel analytics-large"><div class="panel-heading"><div><h2>Xu hướng nhiệm vụ</h2><p>Số nhiệm vụ được tạo mỗi ngày, theo giờ UTC</p></div></div><div id="analyticsChart" class="chart-bars tall" role="img" aria-label="Biểu đồ khối lượng nhiệm vụ"></div></div>
-            <div class="glass-panel"><div class="panel-heading"><div><h2>Phân bố trạng thái</h2><p>Toàn bộ nhiệm vụ</p></div></div><div id="statusDistribution" class="distribution"></div></div>
-          </div>
-          <div class="glass-panel" id="analyticsNotes"><h2>Ghi chú</h2><p>Số liệu được tổng hợp trực tiếp từ cơ sở dữ liệu Hub, không phải mô phỏng.</p></div>
-        </section>
-        <section id="activityPage" class="page" hidden>
-          <div class="page-heading"><div><span class="eyebrow">NHẬT KÝ / THỜI GIAN THỰC</span><h1>Luồng hoạt động</h1><p>Thông điệp gần nhất của chủ sở hữu, ba AI và hệ thống.</p></div><button class="btn ghost" id="activityRefresh" type="button">⟳ Làm mới</button></div>
-          <div id="activityFeed" class="activity-feed"></div>
-        </section>
-        <section id="systemPage" class="page" hidden>
-          <div class="page-heading"><div><span class="eyebrow">CẤU HÌNH / KIỂM TRA</span><h1>Tình trạng hệ thống</h1><p>Thông tin vận hành an toàn — không công khai API key, token Discord hay mật khẩu.</p></div><button class="btn ghost" id="systemRefresh" type="button">⟳ Kiểm tra</button></div>
+
+        <section class="page" id="systemPage" hidden>
+          <div class="page-lead"><div><span class="eyebrow">OPERATIONS / SECURITY</span><h1>Hệ thống &amp; bảo mật</h1><p>Thông tin vận hành, kiểm tra kết nối và công cụ quản trị an toàn.</p></div><button type="button" id="systemRefresh" class="btn btn-secondary"><svg class="ico"><use href="#i-refresh"></use></svg> Kiểm tra lại</button></div>
           <div id="systemCards" class="system-grid"></div>
-          <div class="glass-panel system-help"><h2>Vận hành an toàn</h2><p>Dashboard dùng phiên đăng nhập quản trị riêng. Nếu chuyển sang Botkeep, hãy dùng HTTPS, lưu SQLite trên ổ đĩa bền vững và chỉ chạy một Hub cùng lúc.</p><p>Trạng thái “có tín hiệu” cho biết connector vừa liên hệ Bridge, không đồng nghĩa Muse đang suy luận. Các chức năng quản trị khóa và token phải thực hiện trong cấu hình máy chủ.</p></div>
+          <div class="system-bottom">
+            <section class="panel system-guide"><div class="panel-head"><div><h2>Checklist vận hành</h2><p>Các điều kiện quan trọng trước khi đưa Hub lên máy chủ</p></div></div>
+              <div class="guide-item"><span class="guide-icon"><svg class="ico"><use href="#i-shield"></use></svg></span><div><strong>Bảo vệ dashboard</strong><p>Dùng HTTPS khi công khai, mật khẩu riêng và không đưa API key vào trình duyệt.</p></div></div>
+              <div class="guide-item"><span class="guide-icon"><svg class="ico"><use href="#i-database"></use></svg></span><div><strong>Lưu trữ an toàn</strong><p>Đặt SQLite trên persistent volume, sao lưu khi dừng Hub và tránh chạy hai tiến trình.</p></div></div>
+              <div class="guide-item"><span class="guide-icon"><svg class="ico"><use href="#i-activity"></use></svg></span><div><strong>Kiểm thử trước triển khai</strong><p>Chạy npm test, npm run smoke, npm run demo và kiểm tra trình duyệt local.</p></div></div>
+            </section>
+            <section class="panel export-panel"><div class="panel-head"><div><h2>Công cụ nhanh</h2><p>Tiện ích quản trị không tiết lộ bí mật</p></div></div><button id="exportAll" type="button" class="tool-row"><span class="tool-icon"><svg class="ico"><use href="#i-down"></use></svg></span><span><strong>Xuất dữ liệu nhiệm vụ</strong><small>CSV, tối đa 1.000 dòng</small></span><svg class="ico"><use href="#i-chevron"></use></svg></button><button id="copyHealth" type="button" class="tool-row"><span class="tool-icon"><svg class="ico"><use href="#i-copy"></use></svg></span><span><strong>Sao chép URL kiểm tra Bridge</strong><small>Địa chỉ /health của máy chủ hiện tại</small></span><svg class="ico"><use href="#i-chevron"></use></svg></button></section>
+          </div>
         </section>
       </main>
+      <footer class="app-footer"><span>© Muse AI Hub · Control Center v1.3.0</span><span>Được bảo vệ bằng phiên đăng nhập riêng · <span id="footerStatus">Bridge đang chạy</span></span></footer>
     </div>
   </div>
-  <dialog id="createDialog" class="modal">
-    <div class="modal-head"><div><span class="eyebrow">TẠO CÔNG VIỆC</span><h2>Giao nhiệm vụ mới</h2></div><button class="icon-button" data-close type="button" aria-label="Đóng">×</button></div>
-    <form id="createForm" class="modal-form">
-      <label for="target">AI nhận nhiệm vụ</label>
-      <select id="target" required><option value="AI Quản Lý">AI Quản Lý</option><option value="AI Lập Trình">AI Lập Trình</option><option value="AI Kiểm Duyệt">AI Kiểm Duyệt</option><option value="all">Cả ba AI</option></select>
-      <label for="taskTemplate">Mẫu công việc nhanh</label>
-      <select id="taskTemplate"><option value="">Tự nhập nội dung</option><option value="planning">Lập kế hoạch</option><option value="coding">Viết code / phát triển</option><option value="review">Kiểm duyệt / kiểm thử</option><option value="collaboration">Hợp tác cả nhóm</option></select>
-      <label for="taskText">Nội dung công việc</label>
-      <textarea id="taskText" rows="5" maxlength="12000" required placeholder="Ví dụ: Kiểm tra và đề xuất cải tiến cho ứng dụng..."></textarea>
-      <div class="modal-actions"><button class="btn ghost" data-close type="button">Hủy</button><button class="btn primary" type="submit">Gửi nhiệm vụ →</button></div>
+
+  <dialog id="createDialog" class="dialog dialog-create" aria-labelledby="createHeading">
+    <div class="dialog-top"><div><span class="eyebrow">NEW TASK</span><h2 id="createHeading">Giao nhiệm vụ mới</h2><p>Chọn người nhận và mô tả kết quả mong muốn.</p></div><button type="button" class="icon-btn" data-close aria-label="Đóng"><svg class="ico"><use href="#i-close"></use></svg></button></div>
+    <form id="createForm">
+      <label for="newTitle">Tên công việc <span class="optional">Tùy chọn</span></label><input id="newTitle" maxlength="100" placeholder="Ví dụ: Kiểm tra module đăng nhập">
+      <div class="form-grid"><div><label for="target">Giao cho AI</label><select id="target" required><option value="AI Quản Lý">AI Quản Lý</option><option value="AI Lập Trình">AI Lập Trình</option><option value="AI Kiểm Duyệt">AI Kiểm Duyệt</option><option value="all">Cả ba AI</option></select></div><div><label for="newPriority">Ưu tiên</label><select id="newPriority"><option value="normal">Bình thường</option><option value="high">Cao</option><option value="low">Thấp</option></select></div></div>
+      <label for="taskTemplate">Mẫu nhanh</label><select id="taskTemplate"><option value="">Tự viết nội dung</option><option value="planning">Lập kế hoạch &amp; chia việc</option><option value="coding">Viết code &amp; kiểm thử</option><option value="review">Rà soát &amp; phản biện</option><option value="collaboration">Cả nhóm phối hợp</option></select>
+      <label for="taskText">Nội dung yêu cầu <span class="required">*</span></label><textarea id="taskText" rows="7" maxlength="12000" required placeholder="Mô tả mục tiêu, bối cảnh, yêu cầu kỹ thuật và tiêu chí hoàn thành..."></textarea>
+      <div class="dialog-footer"><button type="button" class="btn btn-secondary" data-close>Hủy</button><button type="submit" class="btn btn-primary"><svg class="ico"><use href="#i-arrow"></use></svg> Gửi nhiệm vụ</button></div>
     </form>
   </dialog>
-  <dialog id="detailDialog" class="modal wide">
-    <div class="modal-head"><div><span class="eyebrow">CHI TIẾT HỘI THOẠI</span><h2>Tiến trình công việc</h2><p class="mono small" id="detailId"></p></div><button class="icon-button" data-close type="button" aria-label="Đóng">×</button></div>
-    <div id="detailMeta" class="detail-meta"></div>
-    <div class="detail-tools"><button type="button" class="btn ghost" id="copyConversationId">⧉ Sao chép ID</button><button type="button" class="btn ghost" id="detailRefresh">⟳ Làm mới chi tiết</button></div>
-    <h3 class="minor-heading">Hàng đợi và trạng thái</h3><div id="detailTasks" class="detail-tasks"></div>
-    <h3 class="minor-heading">Dòng hội thoại</h3><div id="detailMessages" class="timeline"></div>
-    <form id="replyForm" class="modal-form">
-      <label for="replyTarget">Giao việc tiếp</label><select id="replyTarget"><option value="AI Quản Lý">AI Quản Lý</option><option value="AI Lập Trình">AI Lập Trình</option><option value="AI Kiểm Duyệt">AI Kiểm Duyệt</option><option value="all">Cả ba AI</option></select>
-      <textarea id="replyText" rows="3" maxlength="12000" placeholder="Yêu cầu bổ sung trong hội thoại hiện tại..." required></textarea>
-      <p class="field-hint" id="detailHint">Mỗi hội thoại có giới hạn số lượt chuyển giao để tránh vòng lặp vô hạn.</p>
-      <div class="modal-actions"><button id="cancelConversation" class="btn danger" type="button">Hủy nhiệm vụ</button><button class="btn primary" type="submit">Giao tiếp →</button></div>
+
+  <dialog id="detailDialog" class="dialog dialog-detail" aria-labelledby="detailHeading">
+    <div class="drawer-top"><div class="drawer-eyebrow"><span class="eyebrow">TASK DETAILS</span><span id="detailStatus" class="pill pill-neutral">Đang tải</span></div><div class="drawer-title-row"><h2 id="detailHeading">Chi tiết hội thoại</h2><button type="button" class="icon-btn" data-close aria-label="Đóng"><svg class="ico"><use href="#i-close"></use></svg></button></div><div class="detail-identifier"><code id="detailId"></code><button type="button" id="copyConversationId" class="icon-btn tiny" aria-label="Sao chép ID"><svg class="ico"><use href="#i-copy"></use></svg></button></div>
+      <div class="detail-toolbar"><button id="pinButton" type="button" class="btn btn-secondary"><svg class="ico"><use href="#i-pin"></use></svg> Ghim</button><button id="detailRefresh" type="button" class="btn btn-secondary"><svg class="ico"><use href="#i-refresh"></use></svg> Làm mới</button><button id="cancelConversation" type="button" class="btn btn-danger">Hủy việc</button></div>
+    </div>
+    <div class="detail-tabs" role="tablist" aria-label="Thông tin hội thoại">
+      <button type="button" role="tab" class="detail-tab active" data-detail-tab="messages" aria-selected="true">Hội thoại</button>
+      <button type="button" role="tab" class="detail-tab" data-detail-tab="tasks" aria-selected="false">Tiến độ</button>
+      <button type="button" role="tab" class="detail-tab" data-detail-tab="notes" aria-selected="false">Ghi chú &amp; ưu tiên</button>
+    </div>
+    <div class="drawer-body">
+      <div id="detailMessagesPane" class="detail-pane"><div id="detailMessages" class="message-stream"></div></div>
+      <div id="detailTasksPane" class="detail-pane" hidden><div id="detailTasks" class="task-steps"></div></div>
+      <div id="detailNotesPane" class="detail-pane" hidden>
+        <div class="detail-meta-form"><label for="detailTitleInput">Tên công việc</label><input id="detailTitleInput" maxlength="100" placeholder="Đặt tên dễ nhận biết">
+          <label for="detailPriorityInput">Độ ưu tiên</label><select id="detailPriorityInput"><option value="normal">Bình thường</option><option value="high">Cao</option><option value="low">Thấp</option></select>
+          <label for="detailNoteInput">Ghi chú nội bộ</label><textarea id="detailNoteInput" maxlength="3000" rows="7" placeholder="Những điều cần nhớ, hướng xử lý, người phụ trách..."></textarea>
+          <p class="helper-text">Ghi chú chỉ lưu trong SQLite và hiển thị trong dashboard; không tự gửi cho Muse.</p><button type="button" class="btn btn-primary" id="saveMetaButton"><svg class="ico"><use href="#i-check"></use></svg> Lưu thay đổi</button>
+        </div>
+      </div>
+    </div>
+    <form id="replyForm" class="reply-panel">
+      <div class="reply-top"><strong>Giao việc tiếp</strong><select id="replyTarget" aria-label="Người nhận việc tiếp"><option value="AI Quản Lý">AI Quản Lý</option><option value="AI Lập Trình">AI Lập Trình</option><option value="AI Kiểm Duyệt">AI Kiểm Duyệt</option><option value="all">Cả ba AI</option></select></div>
+      <textarea id="replyText" rows="2" maxlength="12000" required placeholder="Thêm yêu cầu, đặt câu hỏi hoặc giao lại nhiệm vụ..."></textarea>
+      <div class="reply-bottom"><span>Yêu cầu được thêm vào hội thoại hiện tại</span><button type="submit" class="btn btn-primary">Gửi <svg class="ico"><use href="#i-arrow"></use></svg></button></div>
     </form>
   </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

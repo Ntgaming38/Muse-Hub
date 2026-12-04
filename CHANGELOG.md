@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0 — 2026-12-05
+- Thiết kế lại dashboard theo hệ thống giao diện mới: nền sáng premium, sidebar tối, typography rõ ràng, responsive và chế độ sáng/tối; thêm SVG icon tự chứa, không CDN hoặc framework frontend.
+- Nâng cấp các trang Tổng quan, Nhiệm vụ, Lịch sử, Đội ngũ AI, Hoạt động, Phân tích và Hệ thống; hiển thị Kanban hoặc bảng danh sách, nhóm AI, biểu đồ công việc, cảnh báo, tiến độ và dòng hội thoại dạng ngăn kéo.
+- Bổ sung bảng `conversation_meta` trong SQLite (migration tự động): tên nhiệm vụ, mức ưu tiên cao/vừa/thấp, ghim và ghi chú nội bộ. Dữ liệu giữ nguyên sau khởi động lại; không đổi mã Muse hoặc hợp đồng API hiện có.
+- Mở rộng tìm kiếm cả tên/ghi chú/nội dung; lọc theo độ ưu tiên và ghim, sắp xếp mới/cũ/ưu tiên; xuất CSV theo bộ lọc. Bảo vệ thay đổi metadata bằng session và CSRF, kiểm tra độ dài/kiểu dữ liệu.
+- Bổ sung mẫu nhiệm vụ nhanh, giao tiếp tiếp, hủy, chuẩn bị giao lại nhiệm vụ lỗi, phím tắt, trạng thái rỗng, bảng Kanban và thông báo lỗi rõ ràng.
+- Bổ sung kiểm thử API, metadata migration, quyền cập nhật, tìm kiếm, sắp xếp, xuất CSV, cấu trúc giao diện và kiểm thử hồi quy.
+- **Chưa triển khai Botkeep**: bắt buộc CI đạt cả Node 22/24 rồi chạy test trên Windows local trước khi chuyển máy chủ.
+
+
 ## 1.2.0 — 2026-12-05
 - Nâng cấp giao diện dashboard chuyên nghiệp, responsive: trang Tổng quan, Nhiệm vụ, Lịch sử, Phân tích, Hoạt động và Hệ thống, các bảng, thẻ trạng thái, biểu đồ theo ngày, cảnh báo và giao diện sáng/tối.
 - Bổ sung tìm kiếm toàn nội dung hội thoại, lọc trạng thái/AI, phân trang có tổng số chính xác, lịch sử đã đóng riêng, mẫu giao việc nhanh và xuất CSV có phòng ngừa CSV formula injection.

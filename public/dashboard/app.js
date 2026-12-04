@@ -1,408 +1,116 @@
 'use strict';
+const $=id=>document.getElementById(id);
+const NS='http://www.w3.org/2000/svg';
+const pages={overview:'Tổng quan',tasks:'Nhiệm vụ',history:'Lịch sử',agents:'Đội ngũ AI',activity:'Hoạt động',analytics:'Phân tích',system:'Hệ thống'};
+const statuses={pending:'Đang chờ',processing:'Đang xử lý',completed:'Hoàn thành',failed:'Thất bại',cancelled:'Đã hủy'};
+const priorities={low:'Thấp',normal:'Bình thường',high:'Cao'};
+const agentInfo={
+ 'AI Quản Lý':{role:'Điều phối & chiến lược',desc:'Lên kế hoạch, phân công và điều phối công việc giữa các thành viên.',icon:'crown'},
+ 'AI Lập Trình':{role:'Kỹ thuật & phát triển',desc:'Viết code, xử lý lỗi và triển khai những yêu cầu kỹ thuật.',icon:'code'},
+ 'AI Kiểm Duyệt':{role:'Chất lượng & phản biện',desc:'Kiểm tra chức năng, rà soát chất lượng, bảo mật và kết quả.',icon:'shield'}
+};
+const templates={
+ planning:{target:'AI Quản Lý',title:'Lập kế hoạch',text:'Hãy phân tích mục tiêu, chia nhỏ công việc, nêu rủi ro, thứ tự thực hiện và tiêu chí nghiệm thu.'},
+ coding:{target:'AI Lập Trình',title:'Phát triển chức năng',text:'Hãy phân tích yêu cầu, triển khai code phù hợp, thực hiện kiểm thử và báo cáo những thay đổi.'},
+ review:{target:'AI Kiểm Duyệt',title:'Kiểm duyệt chất lượng',text:'Hãy rà soát chức năng, trường hợp biên, bảo mật, khả năng tương thích và tổng hợp vấn đề cần khắc phục.'},
+ collaboration:{target:'all',title:'Hợp tác nhóm AI',text:'AI Quản Lý lập kế hoạch, AI Lập Trình triển khai và AI Kiểm Duyệt kiểm thử. Hãy phối hợp và báo cáo kết quả rõ ràng.'}
+};
+const state={csrf:'',page:'overview',theme:'light',view:'list',overview:null,agents:[],activity:[],diagnostics:null,
+ rows:{tasks:[],history:[]},totals:{tasks:0,history:0},requests:{tasks:0,history:0},
+ filters:{search:'',status:'all',agent:'all',priority:'all',pinned:'all',sort:'recent'},
+ detail:null,detailTab:'messages',timer:null,refreshing:false,mutating:false};
+const dateFmt=new Intl.DateTimeFormat('vi-VN',{dateStyle:'short',timeStyle:'short'});
+const hourFmt=new Intl.DateTimeFormat('vi-VN',{hour:'2-digit',minute:'2-digit'});
+const num=v=>Number(v||0);
+const date=v=>v?dateFmt.format(new Date(v)):'—';
+const relative=v=>{if(!v)return 'Chưa có tín hiệu';const m=Math.max(0,Math.floor((Date.now()-v)/60000));return m<1?'Vừa xong':m<60?m+' phút trước':m<1440?Math.floor(m/60)+' giờ trước':date(v);};
+const shorten=(v,n=95)=>{const t=String(v||'').replace(/\s+/g,' ').trim();return t.length>n?t.slice(0,n-1)+'…':t;};
+const titleOf=r=>shorten(r.title||r.preview||'Hội thoại chưa có tiêu đề',85);
+function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined&&text!==null)e.textContent=String(text);if(cls)e.className=cls;return e;}
+function icon(name){const e=document.createElementNS(NS,'svg'),u=document.createElementNS(NS,'use');e.setAttribute('class','ico');e.setAttribute('aria-hidden','true');u.setAttribute('href','#i-'+name);e.append(u);return e;}
+function node(parent,...children){parent.append(...children);return parent;}
+function btn(text,handler,cls='link-btn',symbol=null){const b=el('button',undefined,cls);b.type='button';if(symbol)b.append(icon(symbol));b.append(document.createTextNode(text));if(handler)b.addEventListener('click',handler);return b;}
+function badge(status){return el('span',statuses[status]||status||'—','pill '+(Object.hasOwn(statuses,status)?status:'pill-neutral'));}
+function prio(v){return el('span',priorities[v]||'Bình thường','priority '+(priorities[v]?v:'normal'));}
+function query(data){const u=new URLSearchParams();for(const [k,v] of Object.entries(data))if(v!==undefined&&v!==null&&v!=='')u.set(k,String(v));return '?'+u.toString();}
+let toastTimer;
+function toast(message,err=false){$('toast').textContent=String(message);$('toast').className='toast visible'+(err?' error':'');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').className='toast',4600);}
+function theme(value){state.theme=value==='dark'?'dark':'light';document.documentElement.dataset.theme=state.theme;$('themeButton').querySelector('use').setAttribute('href','#i-'+(state.theme==='dark'?'sun':'moon'));$('themeButton').title=state.theme==='dark'?'Bật giao diện sáng':'Bật giao diện tối';try{localStorage.setItem('muse-hub-theme',state.theme);}catch{}}
+try{theme(localStorage.getItem('muse-hub-theme')||'light');}catch{theme('light');}
+function logoutView(){state.csrf='';$('shell').hidden=true;$('loginScreen').hidden=false;$('password').value='';if(state.timer)clearInterval(state.timer);state.timer=null;}
+function loginView(){$('shell').hidden=false;$('loginScreen').hidden=true;if(!state.timer)state.timer=setInterval(()=>refresh().catch(e=>toast(e.message,true)),12000);}
+async function api(path,{method='GET',data,login=false}={}){const headers={Accept:'application/json'};if(method!=='GET'){headers['Content-Type']='application/json';if(!login)headers['X-CSRF-Token']=state.csrf;}let response;try{response=await fetch('/dashboard/api'+path,{method,headers,credentials:'same-origin',...(data===undefined?{}:{body:JSON.stringify(data)})});}catch{throw Error('Không kết nối được với Bridge. Hãy thử lại.');}let result;try{result=await response.json();}catch{throw Error('Dữ liệu Hub trả về không hợp lệ.');}if(!response.ok){if(response.status===401&&!login)logoutView();throw Error(result.error||'Yêu cầu thất bại ('+response.status+')');}return result;}
+async function exportCsv(scope='all'){try{const filters=scope==='history'?{scope:'history'}:scope==='filtered'?state.filters:{};const res=await fetch('/dashboard/api/export/conversations.csv'+query(filters),{credentials:'same-origin'});if(!res.ok){if(res.status===401)logoutView();throw Error('Không thể xuất CSV ('+res.status+')');}const url=URL.createObjectURL(await res.blob()),a=el('a');a.href=url;a.download='muse-hub-'+new Date().toISOString().slice(0,10)+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);toast('Đã xuất báo cáo CSV.');}catch(e){toast(e.message,true);}}
+function agentNames(value){return String(value||'').split(',').map(x=>x.trim()).filter(Boolean);}
+function makeRow(row){const tr=el('tr'),c1=el('td');const title=el('span',titleOf(row),'task-name');if(row.pinned)title.prepend(el('span','◆','pin-mini'));c1.append(title);if(row.title)c1.append(el('span',shorten(row.preview,80),'task-preview'));
+ const c2=el('td'),names=agentNames(row.agents);c2.append(el('span',names[0]||'—','task-agent'));if(names.length>1)c2.append(el('span','+'+(names.length-1)+' AI khác','task-agent-more'));
+ const c3=node(el('td'),badge(row.status)),c4=node(el('td'),prio(row.priority)),c5=el('td',date(row.created),'muted');
+ const c6=el('td'),view=el('button',undefined,'row-action');view.type='button';view.title='Xem chi tiết';view.setAttribute('aria-label','Xem chi tiết '+titleOf(row));view.append(icon('chevron'));view.addEventListener('click',()=>openDetail(row.id));c6.append(view);tr.append(c1,c2,c3,c4,c5,c6);return tr;}
+function table(id,rows){const body=$(id);body.replaceChildren();if(!rows.length){const td=el('td',undefined,'empty-state');td.colSpan=6;td.append(icon('list'),el('div','Chưa có nhiệm vụ phù hợp.'));body.append(node(el('tr'),td));return;}rows.forEach(r=>body.append(makeRow(r)));}
+function kanban(){const root=$('kanbanBoard');root.replaceChildren();for(const status of ['pending','processing','completed','failed','cancelled']){const rows=state.rows.tasks.filter(x=>x.status===status),col=el('section',undefined,'kanban-column'),head=el('div',undefined,'kanban-column-head');head.append(el('strong',statuses[status]),el('small',rows.length));col.append(head);if(!rows.length)col.append(el('div','Chưa có nhiệm vụ','kanban-empty'));for(const r of rows){const card=el('button',undefined,'kanban-task');card.type='button';card.append(prio(r.priority),el('strong',titleOf(r)),el('small',shorten(r.agents||'Không rõ AI',44)),el('small',date(r.created)));if(r.pinned)card.append(el('small','◆ Đã ghim'));card.addEventListener('click',()=>openDetail(r.id));col.append(card);}root.append(col);}}
+function renderRows(){table('recentRows',state.rows.tasks.slice(0,6));table('taskRows',state.rows.tasks);table('historyRows',state.rows.history);$('taskTotal').textContent='Đang hiển thị '+state.rows.tasks.length+' / '+state.totals.tasks+' hội thoại';$('listSummary').textContent=state.rows.tasks.length+' / '+state.totals.tasks+' hội thoại';$('historyCount').textContent=state.rows.history.length+' / '+state.totals.history+' hội thoại';$('loadMore').hidden=state.rows.tasks.length>=state.totals.tasks;$('historyLoadMore').hidden=state.rows.history.length>=state.totals.history;if(state.view==='board')kanban();}
+function listQuery(scope,limit,offset){return {...(scope==='history'?{scope:'history'}:state.filters),limit,offset};}
+async function loadRows(scope,{reset=false,preserve=false}={}){const previous=state.rows[scope],seq=++state.requests[scope],limit=reset?Math.min(100,Math.max(30,preserve?previous.length:30)):30,offset=reset?0:previous.length;const data=await api('/conversations'+query(listQuery(scope,limit,offset)));if(state.requests[scope]!==seq)return;if(reset){if(preserve&&previous.length>limit){const ids=new Set(data.items.map(x=>x.id));state.rows[scope]=data.items.concat(previous.filter(x=>!ids.has(x.id)));}else state.rows[scope]=data.items;}else{const ids=new Set(previous.map(x=>x.id));state.rows[scope]=previous.concat(data.items.filter(x=>!ids.has(x.id)));}state.totals[scope]=data.total;renderRows();}
+function setView(value){state.view=value==='board'?'board':'list';$('listContent').hidden=state.view!=='list';$('kanbanContent').hidden=state.view!=='board';for(const name of ['list','board']){const b=$(name+'View'),active=name===state.view;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));}if(state.view==='board')kanban();try{localStorage.setItem('muse-hub-task-view',state.view);}catch{}}
+try{setView(localStorage.getItem('muse-hub-task-view')||'list');}catch{setView('list');}
+function drawChart(id,data){const root=$(id);root.replaceChildren();if(!data?.length){root.append(el('span','Chưa có số liệu.'));return;}const max=Math.max(1,...data.map(x=>num(x.count)));for(const item of data){const col=el('div',undefined,'chart-col'),track=el('div',undefined,'chart-bar-track'),bar=el('div',undefined,'chart-bar');bar.style.height=Math.max(2,num(item.count)/max*100)+'%';bar.title=item.day+': '+num(item.count)+' nhiệm vụ';track.append(bar);col.append(el('span',num(item.count),'chart-num'),track,el('span',item.day.slice(5).replace('-','/'),'chart-date'));root.append(col);}}
+function showStats(){if(!state.overview)return;for(const [id,key]of [['statPending','pending'],['statProcessing','processing'],['statCompleted','completed'],['statFailed','failed']])$(id).textContent=num(state.overview.tasks[key]).toLocaleString('vi-VN');const count=num(state.overview.tasks.pending),badge=$('navPending');badge.textContent=count;badge.hidden=!count;}
+function agentCard(a,i,full=false){const info=agentInfo[a.name]||{role:'Thành viên',desc:'',icon:'users'},recent=a.lastSeen!==null&&Date.now()-a.lastSeen<180000,card=el('article',undefined,full?'agent-detail-card':'agent-card'),top=el('div',undefined,'agent-top'),avatar=el('div',undefined,'agent-avatar '+(i===1?'dev':i===2?'review':''));avatar.append(icon(info.icon));top.append(avatar,node(el('div'),el('h3',a.name),el('span',info.role,'role')));const status=el('div',undefined,'agent-state');status.append(el('span',undefined,'state-dot'+(recent?' recent':'')),document.createTextNode(recent?'Có tín hiệu gần đây':'Chưa có tín hiệu gần đây'));card.append(top,status);if(full)card.append(el('p',info.desc));const counts=el('div',undefined,'agent-counts');for(const [label,value]of [['Chờ',a.counts?.pending],['Đang làm',a.counts?.processing],['Đã xong',a.counts?.completed]])counts.append(node(el('div'),el('strong',num(value)),el('small',label)));card.append(counts);if(full){card.append(el('p','Tín hiệu cuối: '+relative(a.lastSeen)));card.append(btn('Xem nhiệm vụ',()=>{$('agentFilter').value=a.name;applyFilters();navigate('tasks').catch(e=>toast(e.message,true));},'btn btn-secondary','arrow'));}return card;}
+function renderAgents(){for(const id of ['overviewAgents','agentsGrid'])$(id).replaceChildren();state.agents.forEach((a,i)=>{$('overviewAgents').append(agentCard(a,i));$('agentsGrid').append(agentCard(a,i,true));});}
+function renderAlerts(){const data=state.overview,root=$('alertList');root.replaceChildren();if(!data)return;const alarms=[];if(num(data.tasks.failed))alarms.push(['alert','danger',data.tasks.failed+' nhiệm vụ thất bại','Mở danh sách nhiệm vụ để xem và giao lại nếu cần.']);if(data.oldestPendingAt&&Date.now()-data.oldestPendingAt>600000)alarms.push(['clock','warning','Hàng đợi lâu hơn 10 phút','Nhiệm vụ cũ nhất được tạo '+relative(data.oldestPendingAt)+'.']);if(num(data.outboxPending))alarms.push(['message','warning',data.outboxPending+' tin Discord chưa gửi','Kiểm tra bot và quyền gửi tin nhắn nếu kéo dài.']);const offline=state.agents.filter(a=>!a.lastSeen||Date.now()-a.lastSeen>180000);if(offline.length)alarms.push(['activity','warning',offline.length+' AI chưa có tín hiệu gần đây',offline.map(a=>a.name).join(', ')]);if(!alarms.length)alarms.push(['check','good','Chưa có cảnh báo nổi bật','Hàng đợi và kết nối hiện không có dấu hiệu bất thường.']);for(const [ic,level,text,desc]of alarms.slice(0,4)){const row=el('div',undefined,'alert-row'),symbol=el('span',undefined,'alert-symbol '+level);symbol.append(icon(ic));row.append(symbol,node(el('div'),el('strong',text),el('p',desc)));root.append(row);}const notice=$('overviewNotice');notice.hidden=!num(data.tasks.failed);notice.textContent=num(data.tasks.failed)?'Có '+data.tasks.failed+' nhiệm vụ thất bại cần kiểm tra.':'';}
+function renderDistribution(){const root=$('statusDistribution');root.replaceChildren();if(!state.overview)return;const total=Object.values(state.overview.tasks).reduce((a,v)=>a+num(v),0);for(const key of ['pending','processing','completed','failed','cancelled']){const count=num(state.overview.tasks[key]),pct=total?Math.round(count/total*100):0,row=el('div',undefined,'distribution-row'),head=el('div',undefined,'distribution-top'),bar=el('div',undefined,'distribution-bar'),fill=el('span');fill.style.width=pct+'%';bar.append(fill);head.append(el('span',statuses[key]),el('strong',count+' · '+pct+'%'));row.append(head,bar);root.append(row);}}
+function renderWorkload(){const root=$('agentWorkload');root.replaceChildren();const totals=state.agents.map(a=>Object.values(a.counts||{}).reduce((sum,c)=>sum+num(c),0)),max=Math.max(1,...totals);state.agents.forEach((a,i)=>{const bar=el('div',undefined,'workload-track'),fill=el('span');fill.style.width=totals[i]/max*100+'%';bar.append(fill);root.append(node(el('div',undefined,'workload-row'),el('strong',a.name),bar,el('span',totals[i]+' nhiệm vụ')));});}
+function renderActivity(){const root=$('activityFeed');root.replaceChildren();if(!state.activity.length){root.append(el('div','Chưa có hoạt động nào được ghi.','empty-state'));return;}for(const a of state.activity){const row=el('article',undefined,'activity-row'),avatar=el('div',undefined,'activity-avatar'),info=el('div',undefined,'activity-info'),head=el('div',undefined,'activity-head');avatar.append(icon(agentInfo[a.sender]?.icon||(a.sender==='Chủ sở hữu'?'users':'message')));head.append(el('strong',a.sender),el('time',date(a.created)));info.append(head,el('p',shorten(a.text,620),'activity-text'),btn('Xem hội thoại',()=>openDetail(a.conversationId),'link-btn activity-link','arrow'));row.append(avatar,info);root.append(row);}}
+function renderSystem(){const d=state.diagnostics;if(!d)return;const rows=[['Phiên bản','Muse Hub v'+d.version,'Phiên bản đang chạy'],['Node.js',d.node,'Môi trường thực thi'],['Uptime',Math.floor(d.uptimeSeconds/3600)+' giờ '+Math.floor(d.uptimeSeconds%3600/60)+' phút','Tính từ lần khởi động gần nhất'],['SQLite',d.database==='connected'?'Đã kết nối':'Cần kiểm tra','Cơ sở dữ liệu hàng đợi'],['Discord chưa gửi',d.pendingDelivery,'Tin nhắn đang chờ'],['Dashboard','Đã bật','Bảo vệ bằng phiên riêng']];const root=$('systemCards');root.replaceChildren();for(const [title,value,desc]of rows)root.append(node(el('article',undefined,'system-card'),el('small',title),el('strong',value),el('p',desc)));$('footerStatus').textContent=d.database==='connected'?'Bridge đang chạy':'Cần kiểm tra';}
+async function overview(){const [data,trends,act]=await Promise.all([api('/overview'),api('/trends?days=7'),api('/activity?limit=12')]);state.overview=data.overview;state.agents=data.agents;state.activity=act.items;showStats();renderAgents();renderAlerts();renderDistribution();renderWorkload();renderActivity();drawChart('overviewChart',trends.items);$('lastUpdated').textContent='Cập nhật '+hourFmt.format(new Date(data.serverTime));}
+async function analytics(){const info=await api('/trends?days='+$('analyticsDays').value);drawChart('analyticsChart',info.items);}
+async function diagnostics(){state.diagnostics=await api('/diagnostics');renderSystem();}
+async function refresh(){if(state.refreshing||state.mutating||$('shell').hidden)return;state.refreshing=true;try{await overview();const jobs=[];if(state.page==='overview'||state.page==='tasks')jobs.push(loadRows('tasks',{reset:true,preserve:true}));if(state.page==='history')jobs.push(loadRows('history',{reset:true,preserve:true}));if(state.page==='analytics')jobs.push(analytics());if(state.page==='system')jobs.push(diagnostics());await Promise.all(jobs);}finally{state.refreshing=false;}}
+async function navigate(name){if(!Object.hasOwn(pages,name))return;state.page=name;$('breadcrumb').textContent=pages[name];document.querySelectorAll('.page').forEach(e=>e.hidden=e.id!==name+'Page');document.querySelectorAll('.nav-link').forEach(e=>e.classList.toggle('active',e.dataset.page===name));if(name==='tasks'||name==='history')await loadRows(name,{reset:true,preserve:true});if(name==='analytics')await analytics();if(name==='system')await diagnostics();}
+const tabs={messages:'detailMessagesPane',tasks:'detailTasksPane',notes:'detailNotesPane'};
+function setDetailTab(page){if(!Object.hasOwn(tabs,page))return;state.detailTab=page;for(const [name,id]of Object.entries(tabs))$(id).hidden=name!==page;document.querySelectorAll('[data-detail-tab]').forEach(b=>{const selected=b.dataset.detailTab===page;b.classList.toggle('active',selected);b.setAttribute('aria-selected',String(selected));});}
+function taskState(d){return d.state==='cancelled'?'cancelled':d.tasks.some(t=>t.state==='processing')?'processing':d.tasks.some(t=>t.state==='pending')?'pending':d.tasks.some(t=>t.state==='failed')?'failed':'completed';}
+async function openDetail(id,keepTab=false){try{const d=await api('/conversations/'+encodeURIComponent(id));state.detail=d;$('detailId').textContent=d.id;$('detailHeading').textContent=shorten(d.meta?.title||d.messages[0]?.text||'Chi tiết hội thoại',70);$('detailStatus').className='pill '+taskState(d);$('detailStatus').textContent=statuses[taskState(d)];$('detailTitleInput').value=d.meta?.title||'';$('detailNoteInput').value=d.meta?.note||'';$('detailPriorityInput').value=d.meta?.priority||'normal';const pin=$('pinButton');pin.setAttribute('aria-pressed',String(Boolean(d.meta?.pinned)));pin.replaceChildren(icon('pin'),document.createTextNode(d.meta?.pinned?' Bỏ ghim':' Ghim'));$('cancelConversation').hidden=d.state!=='active';$('replyForm').hidden=d.state==='cancelled';$('detailMessages').replaceChildren();for(const m of d.messages){const av=el('div',undefined,'message-avatar'),heading=el('div',undefined,'message-head'),content=el('div',undefined,'message-content');av.append(icon(agentInfo[m.sender]?.icon||(m.sender==='Chủ sở hữu'?'users':'message')));heading.append(el('strong',m.sender),el('time',date(m.created)));content.append(heading,el('div',m.text,'message-body'));$('detailMessages').append(node(el('article',undefined,'message-item'),av,content));}$('detailTasks').replaceChildren();for(const t of d.tasks){const head=el('div',undefined,'task-step-head'),entry=el('div',undefined,'task-step');head.append(el('strong',t.agent),badge(t.state));entry.append(head,el('small','Số lần nhận: '+t.attempts));if(t.state==='failed')entry.append(btn('Chuẩn bị giao lại',()=>{$('replyTarget').value=t.agent;$('replyText').value=d.messages[0]?.text||'Hãy thực hiện lại nhiệm vụ và giải thích lỗi trước đó.';setDetailTab('messages');$('replyText').focus();},'link-btn','refresh'));$('detailTasks').append(entry);}setDetailTab(keepTab?state.detailTab:'messages');if(!$('detailDialog').open)$('detailDialog').showModal();}catch(e){toast(e.message,true);}}
+async function mutate(action){if(state.mutating)throw Error('Một thao tác khác đang thực hiện.');state.mutating=true;try{const result=await action();try{await overview();await loadRows('tasks',{reset:true,preserve:true});if(state.page==='history')await loadRows('history',{reset:true,preserve:true});}catch(e){toast('Đã lưu thay đổi nhưng chưa tải lại: '+e.message,true);}return result;}finally{state.mutating=false;}}
+function applyFilters(){state.filters={search:$('taskSearch').value.trim(),status:$('taskFilter').value,agent:$('agentFilter').value,priority:$('priorityFilter').value,sort:$('sortFilter').value,pinned:$('pinnedFilter').getAttribute('aria-pressed')==='true'?'true':'all'};state.rows.tasks=[];state.totals.tasks=0;renderRows();loadRows('tasks',{reset:true}).catch(e=>toast(e.message,true));}
+function clearFilters(){$('taskSearch').value='';$('taskFilter').value='all';$('agentFilter').value='all';$('priorityFilter').value='all';$('sortFilter').value='recent';$('pinnedFilter').setAttribute('aria-pressed','false');applyFilters();}
+function openCreate(){if(!$('createDialog').open)$('createDialog').showModal();$('newTitle').focus();}
+async function copyText(v){try{await navigator.clipboard.writeText(v);toast('Đã sao chép.');}catch{toast('Không thể sao chép tự động. Hãy chọn nội dung để sao chép.',true);}}
 
-const $ = id => document.getElementById(id);
-const state = {
-  csrf:'',page:'overview',selected:null,clock:null,refreshing:false,mutating:false,
-  rows:{tasks:[],history:[]},total:{tasks:0,history:0},limit:30,filters:{search:'',status:'all',agent:'all'},
-  overview:null,agents:[],trends:[],activity:[],diagnostics:null
-};
-const pages={overview:'Tổng quan',tasks:'Nhiệm vụ',history:'Lịch sử',analytics:'Phân tích',activity:'Hoạt động',system:'Hệ thống'};
-const labels={pending:'Chờ nhận',processing:'Đang xử lý',completed:'Hoàn thành',failed:'Thất bại',cancelled:'Đã hủy'};
-const avatars={'AI Quản Lý':'♛','AI Lập Trình':'⌘','AI Kiểm Duyệt':'◇','Chủ sở hữu':'◆','Hệ thống Muse AI Hub':'✦'};
-const taskTemplates={
-  planning:{target:'AI Quản Lý',text:'Hãy phân tích mục tiêu, chia nhỏ công việc, nêu rủi ro và lập kế hoạch thực hiện có tiêu chí nghiệm thu rõ ràng.'},
-  coding:{target:'AI Lập Trình',text:'Hãy phân tích yêu cầu, triển khai chức năng, viết kiểm thử phù hợp và báo cáo các thay đổi, kết quả chạy thử cùng điểm còn cần lưu ý.'},
-  review:{target:'AI Kiểm Duyệt',text:'Hãy rà soát chất lượng, bảo mật, trường hợp biên và khả năng tương thích. Liệt kê lỗi có thể tái hiện và cách khắc phục.'},
-  collaboration:{target:'all',text:'Cả ba AI hãy phối hợp: AI Quản Lý lập kế hoạch, AI Lập Trình thực hiện, AI Kiểm Duyệt kiểm tra. Mỗi AI báo cáo đúng phần việc của mình.'}
-};
-const timeFormat=new Intl.DateTimeFormat('vi-VN',{dateStyle:'short',timeStyle:'short'});
-const hourFormat=new Intl.DateTimeFormat('vi-VN',{timeStyle:'short'});
-const n=value=>Number(value||0);
-const formatDate=millis=>millis?timeFormat.format(new Date(millis)):'—';
-const relative=millis=>{
-  if (!millis) return 'Chưa có tín hiệu';
-  const mins=Math.max(0,Math.floor((Date.now()-millis)/60000));
-  if(mins<1)return 'Vừa kết nối';
-  if(mins<60)return mins+' phút trước';
-  if(mins<1440)return Math.floor(mins/60)+' giờ trước';
-  return formatDate(millis);
-};
-const el=(tag,value,cls)=>{
-  const item=document.createElement(tag);
-  if(value!==undefined&&value!==null)item.textContent=String(value);
-  if(cls)item.className=cls;
-  return item;
-};
-const attach=(parent,...children)=>{parent.append(...children);return parent;};
-const notify=(()=>{
-  let tid;
-  return (message,error=false)=>{
-    $('toast').textContent=String(message);
-    $('toast').className='toast visible'+(error?' error':'');
-    clearTimeout(tid);
-    tid=setTimeout(()=>$('toast').className='toast',4200);
-  };
-})();
-function setTheme(theme){
-  const current=theme==='light'?'light':'dark';
-  document.documentElement.dataset.theme=current;
-  $('themeButton').textContent=current==='light'?'☾':'☀';
-  $('themeButton').title=current==='light'?'Chuyển sang giao diện tối':'Chuyển sang giao diện sáng';
-  try {localStorage.setItem('muse-hub-theme',current);}catch{}
-}
-try{setTheme(localStorage.getItem('muse-hub-theme')||'dark');}catch{setTheme('dark');}
-function loggedOut(){
-  state.csrf='';
-  $('shell').hidden=true;
-  $('loginScreen').hidden=false;
-  $('password').value='';
-  if(state.clock)clearInterval(state.clock);
-  state.clock=null;
-}
-function showApp(){
-  $('loginScreen').hidden=true;
-  $('shell').hidden=false;
-  if(!state.clock)state.clock=setInterval(()=>refresh().catch(e=>notify(e.message,true)),12000);
-}
-async function api(path,{method='GET',data,login=false}={}){
-  const headers={Accept:'application/json'};
-  if(method!=='GET'){
-    headers['Content-Type']='application/json';
-    if(!login)headers['X-CSRF-Token']=state.csrf;
-  }
-  let response;
-  try{
-    response=await fetch('/dashboard/api'+path,{method,headers,credentials:'same-origin',
-      ...(data===undefined?{}:{body:JSON.stringify(data)})});
-  }catch{throw Error('Không thể kết nối Bridge. Kiểm tra mạng rồi thử lại.');}
-  let payload;
-  try{payload=await response.json();}
-  catch{throw Error('Hub trả dữ liệu không hợp lệ.');}
-  if(!response.ok){
-    if(response.status===401&&!login)loggedOut();
-    throw Error(payload.error||'Yêu cầu thất bại ('+response.status+')');
-  }
-  return payload;
-}
-function queryString(params){
-  const search=new URLSearchParams();
-  for(const [key,value]of Object.entries(params))if(value!==undefined&&value!==null&&value!=='')search.set(key,String(value));
-  return '?'+search.toString();
-}
-function badge(status){return el('span',labels[status]||status||'Không rõ','badge '+(status||''));}
-function progressBar(done,total){
-  const progress=el('div',undefined,'status-progress');
-  const bar=el('span');
-  bar.style.width=(total?Math.min(100,Math.max(0,done/total*100)):0)+'%';
-  progress.append(bar);return progress;
-}
-function filtersFor(scope,offset=0,limit=state.limit){
-  return scope==='history'
-    ? {scope:'history',offset,limit}
-    : {...state.filters,offset,limit};
-}
-function paintTable(id,rows){
-  const body=$(id);body.replaceChildren();
-  if(!rows.length){
-    const tr=el('tr'),td=el('td','Chưa có nhiệm vụ phù hợp.','empty');
-    td.colSpan=5;tr.append(td);body.append(tr);return;
-  }
-  for(const row of rows){
-    const tr=el('tr');
-    const descr=el('td');
-    descr.append(el('span',row.preview||'Chưa có mô tả','truncate'));
-    if(row.agents)descr.append(el('small',row.agents));
-    const st=attach(el('td'),badge(row.status));
-    const progress=el('td');
-    const done=n(row.completed)+n(row.failed);
-    progress.append(el('span',done+'/'+n(row.total)),progressBar(done,n(row.total)));
-    const created=el('td',formatDate(row.created),'muted');
-    const action=el('td'),view=el('button','Chi tiết →','text-button');
-    view.type='button';view.addEventListener('click',()=>openDetail(row.id));
-    action.append(view);tr.append(descr,st,progress,created,action);body.append(tr);
-  }
-}
-function renderRows(){
-  paintTable('recentRows',state.rows.tasks.slice(0,6));
-  paintTable('taskRows',state.rows.tasks);
-  paintTable('historyRows',state.rows.history);
-  $('taskTotal').textContent='Đang hiển thị '+state.rows.tasks.length+' / '+state.total.tasks+' hội thoại';
-  $('loadMore').hidden=state.rows.tasks.length>=state.total.tasks;
-  $('historyLoadMore').hidden=state.rows.history.length>=state.total.history;
-}
-async function fetchRows(scope,{reset=false}={}){
-  const loaded=state.rows[scope];
-  const offset=reset?0:loaded.length;
-  const limit=reset?Math.min(Math.max(loaded.length,state.limit),100):state.limit;
-  const response=await api('/conversations'+queryString(filtersFor(scope,offset,limit)));
-  if(reset)state.rows[scope]=response.items;
-  else{
-    const ids=new Set(loaded.map(row=>row.id));
-    state.rows[scope].push(...response.items.filter(row=>!ids.has(row.id)));
-  }
-  state.total[scope]=response.total;
-  renderRows();
-}
-function renderAgents(agents){
-  $('agents').replaceChildren();
-  for(let i=0;i<agents.length;i++){
-    const agent=agents[i],card=el('article',undefined,'agent-card');
-    const recent=agent.lastSeen!==null&&Date.now()-agent.lastSeen<180000;
-    const top=el('div',undefined,'agent-top'),avatar=el('div',avatars[agent.name]||'✦','agent-avatar '+(i===1?'dev':i===2?'review':''));
-    const title=el('div'),status=el('div',undefined,'agent-state');
-    status.append(el('span',undefined,'state-dot'+(recent?' online':'')),
-      document.createTextNode(recent?'Có tín hiệu gần đây':'Chưa có tín hiệu gần đây'));
-    title.append(el('h3',agent.name,'agent-name'),status);
-    top.append(avatar,title);
-    const counts=el('div',undefined,'agent-counts');
-    for(const [name,value]of [['Chờ',n(agent.counts?.pending)],['Đang làm',n(agent.counts?.processing)],['Đã xong',n(agent.counts?.completed)]]){
-      counts.append(attach(el('div'),el('strong',value),el('span',name)));
-    }
-    card.append(top,el('hr',undefined,'agent-divider'),counts,el('p','Tín hiệu cuối: '+relative(agent.lastSeen),'small'));
-    $('agents').append(card);
-  }
-}
-function renderStats(overview){
-  for(const [id,value]of [['statPending',overview.tasks.pending],['statProcessing',overview.tasks.processing],
-     ['statCompleted',overview.tasks.completed],['statFailed',overview.tasks.failed]]){
-    $(id).textContent=n(value).toLocaleString('vi-VN');
-  }
-  $('heroSession').textContent=n(overview.conversations)+' hội thoại · '+n(overview.last24h)+' nhiệm vụ trong 24 giờ';
-}
-function buildChart(container,data){
-  const parent=$(container);parent.replaceChildren();
-  if(!data.length){parent.append(el('p','Chưa có số liệu.','muted'));return;}
-  const highest=Math.max(1,...data.map(x=>n(x.count)));
-  for(const item of data){
-    const col=el('div',undefined,'chart-col');
-    const count=el('span',n(item.count),'chart-value');
-    const track=el('div',undefined,'chart-track'),bar=el('div',undefined,'chart-bar');
-    bar.style.height=Math.max(2,n(item.count)/highest*100)+'%';
-    bar.title=item.day+': '+n(item.count)+' nhiệm vụ';
-    track.append(bar);
-    const label=el('span',item.day.slice(5).replace('-','/'),'chart-label');
-    col.append(count,track,label);parent.append(col);
-  }
-}
-function renderDistribution(overview){
-  const root=$('statusDistribution');root.replaceChildren();
-  const total=Object.values(overview.tasks).reduce((a,b)=>a+n(b),0);
-  for(const key of ['pending','processing','completed','failed','cancelled']){
-    const row=el('div',undefined,'distribution-row');
-    const bar=el('div',undefined,'distribution-track'),fill=el('div',undefined,'distribution-fill');
-    fill.style.width=(total?n(overview.tasks[key])/total*100:0)+'%';
-    bar.append(fill);
-    row.append(attach(el('div',undefined,'distribution-header'),el('span',labels[key]),el('strong',n(overview.tasks[key])+' · '+(total?Math.round(n(overview.tasks[key])/total*100):0)+'%')),bar);
-    root.append(row);
-  }
-}
-function renderAlerts(overview,agents){
-  const alerts=[];
-  if(overview.tasks.failed>0)alerts.push(['!','Có '+overview.tasks.failed+' nhiệm vụ thất bại','Vào Nhiệm vụ để kiểm tra và giao lại nếu cần.','warn']);
-  if(overview.oldestPendingAt&&Date.now()-overview.oldestPendingAt>600000)
-    alerts.push(['◷','Hàng đợi tồn hơn 10 phút','Nhiệm vụ chờ lâu nhất được tạo '+relative(overview.oldestPendingAt)+'.','warn']);
-  if(overview.outboxPending>0)alerts.push(['↗','Còn '+overview.outboxPending+' tin nhắn chưa gửi','Kiểm tra kết nối hoặc quyền gửi tin của bot Discord.','warn']);
-  const inactive=agents.filter(a=>a.lastSeen===null||Date.now()-a.lastSeen>180000);
-  if(inactive.length)alerts.push(['◌',inactive.length+' AI chưa có tín hiệu gần đây',inactive.map(a=>a.name).join(', ')+'. Đây là tín hiệu Bridge, không phải trạng thái suy luận.','warn']);
-  if(!alerts.length)alerts.push(['✓','Chưa phát hiện cảnh báo nổi bật','Theo dõi hàng đợi và tín hiệu của các AI thường xuyên.','good']);
-  $('alerts').replaceChildren();
-  for(const [icon,name,description,kind]of alerts.slice(0,4)){
-    const row=el('div',undefined,'alert-item');
-    row.append(el('div',icon,'alert-icon '+kind),attach(el('div'),el('strong',name),el('span',description)));
-    $('alerts').append(row);
-  }
-}
-function renderActivity(){
-  const target=$('activityFeed');target.replaceChildren();
-  if(!state.activity.length){target.append(el('div','Chưa có hoạt động nào.','empty glass-panel'));return;}
-  for(const item of state.activity){
-    const row=el('article',undefined,'activity-row'),avatar=el('div',avatars[item.sender]||'✦','activity-avatar');
-    const content=el('div'),heading=el('div');
-    heading.append(el('span',item.sender,'activity-name'),el('time',formatDate(item.created),'activity-time'));
-    const desc=el('p',item.text,'activity-text');
-    const view=el('button','Xem hội thoại →','text-button activity-link');
-    view.type='button';view.addEventListener('click',()=>openDetail(item.conversationId));
-    content.append(heading,desc,view);row.append(avatar,content);target.append(row);
-  }
-}
-function renderSystem(info){
-  const cards=[
-    ['Phiên bản Hub','v'+info.version,'Đang chạy trên tiến trình Node.js'],
-    ['Node.js',info.node,'Phiên bản runtime của Bridge'],
-    ['Thời gian hoạt động',Math.floor(info.uptimeSeconds/3600)+' giờ '+Math.floor(info.uptimeSeconds%3600/60)+' phút','Tính từ lần khởi động gần nhất'],
-    ['SQLite',info.database==='connected'?'Sẵn sàng':'Cần kiểm tra','Dữ liệu hàng đợi và hội thoại'],
-    ['Tin Discord chưa gửi',info.pendingDelivery,'Đang chờ được gửi ra kênh'],
-    ['Dashboard',info.dashboard==='enabled'?'Đã bật':'Đã tắt','Phiên đăng nhập riêng · không lộ API key'],
-  ];
-  $('systemCards').replaceChildren();
-  for(const [title,value,desc]of cards){
-    const card=el('div',undefined,'system-card');
-    card.append(el('span',title,'system-label'),el('strong',value),el('p',desc));
-    $('systemCards').append(card);
-  }
-}
-async function fetchOverview(){
-  const [overview,trends,activity]=await Promise.all([
-    api('/overview'),api('/trends?days=7'),api('/activity?limit=12')
-  ]);
-  state.overview=overview.overview;state.agents=overview.agents;state.trends=trends.items;state.activity=activity.items;
-  renderStats(state.overview);renderAgents(state.agents);renderAlerts(state.overview,state.agents);
-  buildChart('overviewChart',trends.items);renderDistribution(state.overview);renderActivity();
-  $('lastUpdated').textContent='Cập nhật '+hourFormat.format(new Date(overview.serverTime));
-}
-async function fetchTrends(){
-  const days=Number($('analyticsDays').value);
-  const data=await api('/trends?days='+days);
-  buildChart('analyticsChart',data.items);
-}
-async function fetchDiagnostics(){
-  const data=await api('/diagnostics');state.diagnostics=data;renderSystem(data);
-}
-async function reloadVisible(){
-  const work=[fetchOverview()];
-  if(state.page==='tasks')work.push(fetchRows('tasks',{reset:true}));
-  if(state.page==='history')work.push(fetchRows('history',{reset:true}));
-  if(state.page==='analytics')work.push(fetchTrends());
-  if(state.page==='system')work.push(fetchDiagnostics());
-  if(state.page==='overview')work.push(fetchRows('tasks',{reset:true}));
-  await Promise.all(work);
-}
-async function refresh(){
-  if(state.refreshing||state.mutating||$('shell').hidden)return;
-  state.refreshing=true;
-  try{await reloadVisible();}
-  finally{state.refreshing=false;}
-}
-async function navigate(page){
-  if(!Object.hasOwn(pages,page))return;
-  state.page=page;
-  document.querySelectorAll('.page').forEach(section=>section.hidden=section.id!==page+'Page');
-  document.querySelectorAll('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
-  $('breadcrumb').textContent=pages[page];
-  try{
-    if(page==='tasks'||page==='history')await fetchRows(page,{reset:true});
-    else if(page==='analytics')await fetchTrends();
-    else if(page==='system')await fetchDiagnostics();
-  }catch(error){notify(error.message,true);}
-}
-async function openDetail(id,{reuse=false}={}){
-  try{
-    const detail=await api('/conversations/'+encodeURIComponent(id));
-    state.selected=id;
-    $('detailId').textContent=detail.id;
-    $('detailMeta').textContent='Tạo lúc '+formatDate(detail.created)+' · '+detail.tasks.length+' nhiệm vụ · '+
-      (detail.state==='cancelled'?'Đã hủy':detail.state==='finished'?'Đã kết thúc':'Đang mở');
-    $('detailTasks').replaceChildren();
-    for(const task of detail.tasks){
-      $('detailTasks').append(attach(el('div',undefined,'task-step'),el('strong',task.agent),badge(task.state)));
-    }
-    $('detailMessages').replaceChildren();
-    for(const message of detail.messages){
-      const row=el('div',undefined,'timeline-item');
-      row.append(el('strong',message.sender),el('time',formatDate(message.created)),el('p',message.text));
-      $('detailMessages').append(row);
-    }
-    $('replyForm').hidden=detail.state==='cancelled';
-    $('cancelConversation').hidden=detail.state!=='active';
-    $('replyText').value='';
-    if(!reuse||!$('detailDialog').open)$('detailDialog').showModal();
-  }catch(e){notify(e.message,true);}
-}
-async function mutate(action){
-  if(state.mutating)throw Error('Đang gửi yêu cầu khác. Hãy thử lại.');
-  state.mutating=true;
-  try{
-    const result=await action();
-    try{await reloadVisible();}
-    catch(e){notify('Thao tác đã thành công, nhưng chưa làm mới được dữ liệu: '+e.message,true);}
-    return result;
-  }finally{state.mutating=false;}
-}
-function openCreate(){
-  $('createDialog').showModal();$('taskText').focus();
-}
-function filterChanged(){
-  state.filters={search:$('taskSearch').value.trim(),status:$('taskFilter').value,agent:$('agentFilter').value};
-  fetchRows('tasks',{reset:true}).catch(e=>notify(e.message,true));
-}
-let searchTimer;
-function searchChanged(){clearTimeout(searchTimer);searchTimer=setTimeout(filterChanged,300);}
-$('loginForm').addEventListener('submit',async e=>{
-  e.preventDefault();const btn=e.currentTarget.querySelector('button');
-  btn.disabled=true;$('loginError').textContent='';
-  try{
-    const info=await api('/login',{method:'POST',data:{password:$('password').value},login:true});
-    state.csrf=info.csrfToken;showApp();await navigate(state.page);await refresh();
-  }catch(err){$('loginError').textContent=err.message;}
-  finally{btn.disabled=false;}
-});
-$('logout').addEventListener('click',async()=>{
-  try{await api('/logout',{method:'POST',data:{}});}catch{}
-  loggedOut();
-});
-document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.page)));
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();const b=e.currentTarget.querySelector('button');b.disabled=true;$('loginError').textContent='';try{const r=await api('/login',{method:'POST',login:true,data:{password:$('password').value}});state.csrf=r.csrfToken;loginView();await refresh();}catch(error){$('loginError').textContent=error.message;}finally{b.disabled=false;}});
+$('logout').addEventListener('click',async()=>{try{await api('/logout',{method:'POST',data:{}});}catch{}logoutView();});
+document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.page).catch(e=>toast(e.message,true))));
 document.querySelectorAll('[data-create]').forEach(b=>b.addEventListener('click',openCreate));
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
-$('taskSearch').addEventListener('input',searchChanged);
-$('taskFilter').addEventListener('change',filterChanged);
-$('agentFilter').addEventListener('change',filterChanged);
-$('analyticsDays').addEventListener('change',()=>fetchTrends().catch(e=>notify(e.message,true)));
-$('themeButton').addEventListener('click',()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark'));
-$('refreshButton').addEventListener('click',()=>refresh().catch(e=>notify(e.message,true)));
-$('activityRefresh').addEventListener('click',async()=>{try{state.activity=(await api('/activity?limit=30')).items;renderActivity();}catch(e){notify(e.message,true);}});
-$('systemRefresh').addEventListener('click',()=>fetchDiagnostics().catch(e=>notify(e.message,true)));
-$('taskTemplate').addEventListener('change',()=>{
-  const template=taskTemplates[$('taskTemplate').value];if(!template)return;
-  $('target').value=template.target;$('taskText').value=template.text;
-});
-$('exportButton').addEventListener('click',()=>{
-  window.location.assign('/dashboard/api/export/conversations.csv'+queryString({...state.filters,scope:'all'}));
-});
-$('createForm').addEventListener('submit',async e=>{
-  e.preventDefault();const text=$('taskText').value.trim();if(!text)return;
-  const button=e.currentTarget.querySelector('[type=submit]');button.disabled=true;
-  try{
-    await mutate(()=>api('/conversations',{method:'POST',data:{target:$('target').value,text}}));
-    $('createDialog').close();$('taskText').value='';$('taskTemplate').value='';
-    notify('Đã tạo nhiệm vụ thành công');await navigate('tasks');
-  }catch(err){notify(err.message,true);}
-  finally{button.disabled=false;}
-});
-$('replyForm').addEventListener('submit',async e=>{
-  e.preventDefault();const text=$('replyText').value.trim(),id=state.selected;if(!id||!text)return;
-  const btn=e.currentTarget.querySelector('[type=submit]');btn.disabled=true;
-  try{
-    await mutate(()=>api('/conversations/'+encodeURIComponent(id)+'/reply',{method:'POST',data:{target:$('replyTarget').value,text}}));
-    notify('Đã giao nhiệm vụ tiếp');await openDetail(id,{reuse:true});
-  }catch(err){notify(err.message,true);}
-  finally{btn.disabled=false;}
-});
-$('cancelConversation').addEventListener('click',async()=>{
-  if(!state.selected||!confirm('Hủy những nhiệm vụ đang chờ hoặc xử lý trong hội thoại này?'))return;
-  const id=state.selected;
-  try{
-    await mutate(()=>api('/conversations/'+encodeURIComponent(id)+'/cancel',{method:'POST',data:{}}));
-    notify('Đã hủy nhiệm vụ');await openDetail(id,{reuse:true});
-  }catch(err){notify(err.message,true);}
-});
-$('detailRefresh').addEventListener('click',()=>state.selected&&openDetail(state.selected,{reuse:true}));
-$('copyConversationId').addEventListener('click',async()=>{
-  try{await navigator.clipboard.writeText(state.selected||'');notify('Đã sao chép ID hội thoại');}
-  catch{notify('Không thể sao chép tự động. Bạn có thể chọn ID bên trên.',true);}
-});
-$('loadMore').addEventListener('click',()=>fetchRows('tasks').catch(e=>notify(e.message,true)));
-$('historyLoadMore').addEventListener('click',()=>fetchRows('history').catch(e=>notify(e.message,true)));
-document.addEventListener('keydown',event=>{
-  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){
-    event.preventDefault();navigate('tasks');$('taskSearch').focus();
-  }
-  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='n'){
-    event.preventDefault();openCreate();
-  }
-});
-(async()=>{
-  try{
-    const session=await api('/me');
-    state.csrf=session.csrfToken;showApp();await refresh();
-  }catch{loggedOut();}
-})();
+document.querySelectorAll('[data-detail-tab]').forEach(b=>b.addEventListener('click',()=>setDetailTab(b.dataset.detailTab)));
+$('themeButton').addEventListener('click',()=>theme(state.theme==='light'?'dark':'light'));
+$('globalSearch').addEventListener('click',()=>navigate('tasks').then(()=>$('taskSearch').focus()).catch(e=>toast(e.message,true)));
+$('refreshButton').addEventListener('click',()=>refresh().catch(e=>toast(e.message,true)));
+$('activityRefresh').addEventListener('click',async()=>{try{state.activity=(await api('/activity?limit=30')).items;renderActivity();toast('Đã cập nhật hoạt động.');}catch(e){toast(e.message,true);}});
+$('systemRefresh').addEventListener('click',()=>diagnostics().catch(e=>toast(e.message,true)));
+$('analyticsDays').addEventListener('change',()=>analytics().catch(e=>toast(e.message,true)));
+$('listView').addEventListener('click',()=>setView('list'));
+$('boardView').addEventListener('click',()=>setView('board'));
+let searchTimer;
+$('taskSearch').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(applyFilters,320);});
+for(const id of ['taskFilter','agentFilter','priorityFilter','sortFilter'])$(id).addEventListener('change',applyFilters);
+$('pinnedFilter').addEventListener('click',()=>{const next=$('pinnedFilter').getAttribute('aria-pressed')!=='true';$('pinnedFilter').setAttribute('aria-pressed',String(next));applyFilters();});
+$('clearFilters').addEventListener('click',clearFilters);
+$('loadMore').addEventListener('click',()=>loadRows('tasks').catch(e=>toast(e.message,true)));
+$('historyLoadMore').addEventListener('click',()=>loadRows('history').catch(e=>toast(e.message,true)));
+$('overviewExport').addEventListener('click',()=>exportCsv());
+$('exportButton').addEventListener('click',()=>exportCsv('filtered'));
+$('historyExport').addEventListener('click',()=>exportCsv('history'));
+$('exportAll').addEventListener('click',()=>exportCsv());
+$('copyHealth').addEventListener('click',()=>copyText(new URL('/health',location.origin).href));
+$('taskTemplate').addEventListener('change',()=>{const t=templates[$('taskTemplate').value];if(t){$('target').value=t.target;$('newTitle').value=t.title;$('taskText').value=t.text;}});
+$('createForm').addEventListener('submit',async e=>{e.preventDefault();const text=$('taskText').value.trim();if(!text)return;const b=e.currentTarget.querySelector('[type=submit]');b.disabled=true;try{await mutate(()=>api('/conversations',{method:'POST',data:{target:$('target').value,text,title:$('newTitle').value.trim(),priority:$('newPriority').value}}));$('createDialog').close();$('createForm').reset();toast('Đã tạo nhiệm vụ.');await navigate('tasks');}catch(error){toast(error.message,true);}finally{b.disabled=false;}});
+$('saveMetaButton').addEventListener('click',async()=>{if(!state.detail)return;const b=$('saveMetaButton');b.disabled=true;try{await mutate(()=>api('/conversations/'+encodeURIComponent(state.detail.id)+'/meta',{method:'PATCH',data:{title:$('detailTitleInput').value,priority:$('detailPriorityInput').value,note:$('detailNoteInput').value}}));await openDetail(state.detail.id,true);toast('Đã lưu ghi chú và độ ưu tiên.');}catch(e){toast(e.message,true);}finally{b.disabled=false;}});
+$('pinButton').addEventListener('click',async()=>{if(!state.detail)return;const id=state.detail.id;try{await mutate(()=>api('/conversations/'+encodeURIComponent(id)+'/meta',{method:'PATCH',data:{pinned:!state.detail.meta?.pinned}}));await openDetail(id,true);toast('Đã cập nhật trạng thái ghim.');}catch(e){toast(e.message,true);}});
+$('replyForm').addEventListener('submit',async e=>{e.preventDefault();if(!state.detail||!$('replyText').value.trim())return;const b=e.currentTarget.querySelector('[type=submit]'),id=state.detail.id;b.disabled=true;try{await mutate(()=>api('/conversations/'+encodeURIComponent(id)+'/reply',{method:'POST',data:{target:$('replyTarget').value,text:$('replyText').value.trim()}}));await openDetail(id,true);$('replyText').value='';toast('Đã gửi yêu cầu tiếp.');}catch(error){toast(error.message,true);}finally{b.disabled=false;}});
+$('cancelConversation').addEventListener('click',async()=>{if(!state.detail||!confirm('Hủy các công việc còn đang chờ hoặc xử lý trong hội thoại này?'))return;const id=state.detail.id;try{await mutate(()=>api('/conversations/'+encodeURIComponent(id)+'/cancel',{method:'POST',data:{}}));await openDetail(id,true);toast('Đã hủy các nhiệm vụ chưa hoàn tất.');}catch(e){toast(e.message,true);}});
+$('detailRefresh').addEventListener('click',()=>state.detail&&openDetail(state.detail.id,true));
+$('copyConversationId').addEventListener('click',()=>state.detail&&copyText(state.detail.id));
+document.querySelector('.header-user').addEventListener('click',()=>navigate('system').catch(e=>toast(e.message,true)));
+document.addEventListener('keydown',e=>{const entry=['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName);if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();navigate('tasks').then(()=>$('taskSearch').focus()).catch(x=>toast(x.message,true));}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='n'){e.preventDefault();openCreate();}else if(e.key==='/'&&!entry&&!e.ctrlKey&&!e.metaKey){e.preventDefault();navigate('tasks').then(()=>$('taskSearch').focus()).catch(x=>toast(x.message,true));}});
+(async()=>{try{const session=await api('/me');state.csrf=session.csrfToken;loginView();await refresh();}catch{logoutView();}})();

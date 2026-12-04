@@ -49,6 +49,7 @@ function publicConversation(store, id) {
   const c = store.conversation(id);
   return {
     ...c,
+    meta: store.getConversationMeta(id),
     messages: c.messages.map(m => ({...m,sender:displayName(m.sender),text:displayText(m.text)})),
     tasks: c.tasks.map(t => ({...t,agent:displayName(t.agent)})),
   };
@@ -62,11 +63,14 @@ function parseFilters(req, options = {}) {
   const search = params.get('search') || '';
   const agent = params.get('agent') || 'all';
   const scope = params.get('scope') || 'all';
+  const pinned = params.get('pinned') || 'all';
+  const priority = params.get('priority') || 'all';
+  const sort = params.get('sort') || 'recent';
   if (!Number.isInteger(limit) || limit < 1 || limit > 100 || !Number.isInteger(offset) || offset < 0 || offset > 100000) {
     throw new HttpError(400, 'Giới hạn hoặc trang không hợp lệ');
   }
   if (search.length > 120) throw new HttpError(400, 'Từ khóa chỉ được tối đa 120 ký tự');
-  return {limit, offset, status, search, agent, scope};
+  return {limit, offset, status, search, agent, scope, pinned, priority, sort};
 }
 function csvCell(value) {
   const valueText = String(value ?? '');
@@ -80,9 +84,9 @@ function csvExport(store, filters) {
     rows.push(...page);
     if (page.length < 100) break;
   }
-  const lines = [['ID','Yêu cầu','AI tham gia','Trạng thái','Hoàn thành','Tổng nhiệm vụ','Ngày tạo'].map(csvCell).join(',')];
+  const lines = [['ID','Tên nhiệm vụ','Yêu cầu','AI tham gia','Ưu tiên','Ghim','Trạng thái','Hoàn thành','Tổng nhiệm vụ','Ngày tạo'].map(csvCell).join(',')];
   for (const row of rows) {
-    lines.push([row.id,displayText(row.preview),displayText(row.agents),row.status,row.completed,row.total,new Date(row.created).toISOString()].map(csvCell).join(','));
+    lines.push([row.id,displayText(row.title),displayText(row.preview),displayText(row.agents),row.priority,row.pinned?'Có':'Không',row.status,row.completed,row.total,new Date(row.created).toISOString()].map(csvCell).join(','));
   }
   return '\uFEFF' + lines.join('\r\n') + '\r\n';
 }
@@ -157,7 +161,7 @@ export function createDashboard(store, { password = '', secureCookie = false } =
         send(res, 200, { authenticated: true, csrfToken: session.csrf, expiresAt: session.expires });
         return true;
       }
-      if (method === 'POST') {
+      if (method === 'POST' || method === 'PATCH') {
         if (req.headers[csrfHeader] !== session.csrf || req.headers['sec-fetch-site'] === 'cross-site') {
           throw new HttpError(403, 'Yêu cầu không hợp lệ (CSRF)');
         }
@@ -195,7 +199,7 @@ export function createDashboard(store, { password = '', secureCookie = false } =
       }
       if (method === 'GET' && path === '/dashboard/api/diagnostics') {
         const overview = store.dashboardOverview();
-        send(res,200,{version:'1.2.0',uptimeSeconds:Math.floor(process.uptime()),node:process.version,
+        send(res,200,{version:'1.3.0',uptimeSeconds:Math.floor(process.uptime()),node:process.version,
           time:Date.now(),database:'connected',dashboard:'enabled',pendingDelivery:overview.outboxPending});
         return true;
       }
@@ -207,11 +211,16 @@ export function createDashboard(store, { password = '', secureCookie = false } =
         res.end(csv);
         return true;
       }
-      const match = path.match(/^\/dashboard\/api\/conversations\/([0-9a-fA-F-]{36})(?:\/(reply|cancel))?$/);
+      const match = path.match(/^\/dashboard\/api\/conversations\/([0-9a-fA-F-]{36})(?:\/(reply|cancel|meta))?$/);
       if (match) {
         const [, id, action] = match;
         if (method === 'GET' && !action) {
           send(res, 200, publicConversation(store, id)); return true;
+        }
+        if (method === 'PATCH' && action === 'meta') {
+          const payload = await jsonBody(req);
+          send(res, 200, store.updateConversationMeta(id, payload));
+          return true;
         }
         if (method === 'POST' && action === 'reply') {
           const data = await jsonBody(req);
@@ -225,7 +234,7 @@ export function createDashboard(store, { password = '', secureCookie = false } =
       }
       if (method === 'POST' && path === '/dashboard/api/conversations') {
         const data = await jsonBody(req);
-        send(res, 201, store.create({ target: data.target, text: data.text }));
+        send(res, 201, store.create({ target: data.target, text: data.text, title: data.title, priority: data.priority }));
         return true;
       }
       throw new HttpError(404, 'Không tìm thấy đường dẫn dashboard');

@@ -17,6 +17,13 @@ export class Store {
       CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id), agent TEXT NOT NULL, sender TEXT NOT NULL, body TEXT NOT NULL, state TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, lease_token TEXT, lease_until INTEGER, created INTEGER NOT NULL, result TEXT);
       CREATE INDEX IF NOT EXISTS tasks_agent ON tasks(agent,state,created);
       CREATE TABLE IF NOT EXISTS presence(agent TEXT PRIMARY KEY, seen INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS conversation_meta(
+        conversation_id TEXT PRIMARY KEY REFERENCES conversations(id) ON DELETE CASCADE,
+        title TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
+        pinned INTEGER NOT NULL DEFAULT 0 CHECK(pinned IN (0,1)),
+        priority TEXT NOT NULL DEFAULT 'normal' CHECK(priority IN ('low','normal','high')),
+        updated INTEGER NOT NULL DEFAULT 0
+      );
       CREATE TABLE IF NOT EXISTS discord_feedback(message_id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id), last_state TEXT NOT NULL DEFAULT '');
       CREATE INDEX IF NOT EXISTS tasks_conversation_state ON tasks(conversation_id,state);
       CREATE INDEX IF NOT EXISTS discord_feedback_conversation ON discord_feedback(conversation_id);
@@ -29,13 +36,18 @@ export class Store {
   tx(fn) { this.db.exec('BEGIN IMMEDIATE'); try { const r = fn(); this.db.exec('COMMIT'); return r; } catch(e) { this.db.exec('ROLLBACK'); throw e; } }
   message(cid, sender, body, delivered = 0) { this.run('INSERT INTO messages(conversation_id,sender,body,created,delivered) VALUES(?,?,?,?,?)', cid,sender,body,this.clock(),delivered); }
   enqueue(cid, agent, sender, body) { const id = randomUUID(); this.run("INSERT INTO tasks(id,conversation_id,agent,sender,body,state,created) VALUES(?,?,?,?,?,'pending',?)",id,cid,agent,sender,body,this.clock()); return id; }
-  create({target='muse-01', text, sourceId=null} = {}) {
+  create({target='muse-01', text, sourceId=null, title='', priority='normal'} = {}) {
     target=resolveAgentId(target);
     text=clean(text); assert(target==='all'||validAgent(target),'Không xác định được người nhận');
+    assert(typeof title==='string'&&title.length<=100,'Tên nhiệm vụ tối đa 100 ký tự');
+    assert(['low','normal','high'].includes(priority),'Mức độ ưu tiên không hợp lệ');
+    title=title.trim();
     if(sourceId!==null) assert(typeof sourceId==='string' && sourceId.length<=100,'sourceId không hợp lệ');
     return this.tx(()=>{
       if(sourceId!==null) { const previous=this.one('SELECT id FROM conversations WHERE source_id=?',sourceId); if(previous) return {conversationId:previous.id,duplicate:true}; }
-      const id=randomUUID(); this.run("INSERT INTO conversations VALUES(?,'active',?,?)",id,this.clock(),sourceId); this.message(id,'owner',text,1);
+      const id=randomUUID(); this.run("INSERT INTO conversations VALUES(?,'active',?,?)",id,this.clock(),sourceId);
+      if(title||priority!=='normal')this.run('INSERT INTO conversation_meta(conversation_id,title,priority,updated) VALUES(?,?,?,?)',id,title,priority,this.clock());
+      this.message(id,'owner',text,1);
       const targets=target==='all'?Object.keys(AGENTS):[target];
       const taskIds=targets.map(agent=>this.enqueue(id,agent,'owner',text)); return {conversationId:id,taskIds};
     });
@@ -92,6 +104,39 @@ export class Store {
   cancel(cid) { return this.tx(()=>{const c=this.one('SELECT state FROM conversations WHERE id=?',cid);assert(c,'Không tìm thấy cuộc hội thoại',404);if(c.state!=='active')return {state:c.state};this.run("UPDATE conversations SET state='cancelled' WHERE id=?",cid);this.run("UPDATE tasks SET state='cancelled',lease_token=NULL,lease_until=NULL WHERE conversation_id=? AND state IN ('pending','processing')",cid);this.message(cid,'system','Đã hủy theo yêu cầu của chủ sở hữu.');return {state:'cancelled'};}); }
   status() { return this.tx(()=>{this.recover();return Object.keys(AGENTS).map(agent=>({agent,...AGENTS[agent],lastSeen:this.one('SELECT seen FROM presence WHERE agent=?',agent)?.seen??null,counts:Object.fromEntries(this.q('SELECT state,COUNT(*) AS n FROM tasks WHERE agent=? GROUP BY state',agent).map(r=>[r.state,r.n]))}));}); }
   conversation(id) { const c=this.one('SELECT id,state,created FROM conversations WHERE id=?',id);assert(c,'Không tìm thấy cuộc hội thoại',404);return {...c,messages:this.q('SELECT sender,body AS text,created FROM messages WHERE conversation_id=? ORDER BY seq',id),tasks:this.q('SELECT id,agent,state,attempts FROM tasks WHERE conversation_id=? ORDER BY rowid',id)}; }
+  getConversationMeta(id) {
+    assert(this.one('SELECT id FROM conversations WHERE id=?',id),'Không tìm thấy cuộc hội thoại',404);
+    const row=this.one('SELECT title,note,pinned,priority,updated FROM conversation_meta WHERE conversation_id=?',id);
+    return {title:row?.title||'',note:row?.note||'',pinned:Boolean(row?.pinned),priority:row?.priority||'normal',updated:row?.updated??null};
+  }
+  updateConversationMeta(id,changes={}) {
+    assert(changes&&typeof changes==='object'&&!Array.isArray(changes),'Dữ liệu cập nhật không hợp lệ');
+    const keys=Object.keys(changes);
+    assert(keys.length>0&&keys.every(key=>['title','note','priority','pinned'].includes(key)),'Trường cập nhật không hợp lệ');
+    const current=this.getConversationMeta(id);
+    const next={...current};
+    if('title' in changes){
+      assert(typeof changes.title==='string'&&changes.title.length<=100,'Tên nhiệm vụ tối đa 100 ký tự');
+      next.title=changes.title.trim();
+    }
+    if('note' in changes){
+      assert(typeof changes.note==='string'&&changes.note.length<=3000,'Ghi chú tối đa 3000 ký tự');
+      next.note=changes.note.trim();
+    }
+    if('priority' in changes){
+      assert(['low','normal','high'].includes(changes.priority),'Mức độ ưu tiên không hợp lệ');
+      next.priority=changes.priority;
+    }
+    if('pinned' in changes){
+      assert(typeof changes.pinned==='boolean','Trạng thái ghim không hợp lệ');
+      next.pinned=changes.pinned;
+    }
+    return this.tx(()=>{
+      this.run('INSERT INTO conversation_meta(conversation_id,title,note,pinned,priority,updated) VALUES(?,?,?,?,?,?) ON CONFLICT(conversation_id) DO UPDATE SET title=excluded.title,note=excluded.note,pinned=excluded.pinned,priority=excluded.priority,updated=excluded.updated',
+        id,next.title,next.note,next.pinned?1:0,next.priority,this.clock());
+      return this.getConversationMeta(id);
+    });
+  }
   dashboardOverview() {
     this.recover();
     const byState=Object.fromEntries(this.q('SELECT state,COUNT(*) AS n FROM tasks GROUP BY state').map(row=>[row.state,row.n]));
@@ -123,26 +168,35 @@ export class Store {
     return this.q('SELECT seq,conversation_id AS conversationId,sender,body AS text,created FROM messages ORDER BY seq DESC LIMIT ?',limit)
       .map(row=>({...row,text:row.text.slice(0,420)}));
   }
-  conversationFilters({status='all',search='',agent='all',scope='all'}={}) {
+  conversationFilters({status='all',search='',agent='all',scope='all',pinned='all',priority='all',sort='recent'}={}) {
     assert(['all','pending','processing','completed','failed','cancelled'].includes(status),'Trạng thái lọc không hợp lệ');
     assert(typeof search==='string'&&search.length<=120,'Từ khóa tìm kiếm không hợp lệ');
     assert(scope==='all'||scope==='history','Phạm vi lọc không hợp lệ');
+    assert(pinned==='all'||pinned==='true','Bộ lọc ghim không hợp lệ');
+    assert(priority==='all'||['low','normal','high'].includes(priority),'Bộ lọc ưu tiên không hợp lệ');
+    assert(['recent','oldest','priority'].includes(sort),'Thứ tự sắp xếp không hợp lệ');
     const normalized=resolveAgentId(agent);
     assert(agent==='all'||Object.hasOwn(AGENTS,normalized),'Bộ lọc AI không hợp lệ');
     const where=[],args=[];
     if(status!=='all'){where.push('status=?');args.push(status);}
     if(scope==='history')where.push("status IN ('completed','failed','cancelled')");
+    if(pinned==='true')where.push('pinned=1');
+    if(priority!=='all'){where.push('priority=?');args.push(priority);}
     if(search.trim()){
       const needle=search.trim();
-      where.push('(instr(lower(preview),lower(?))>0 OR instr(lower(id),lower(?))>0 OR EXISTS(SELECT 1 FROM messages m WHERE m.conversation_id=rows.id AND instr(lower(m.body),lower(?))>0))');
-      args.push(needle,needle,needle);
+      where.push('(instr(lower(preview),lower(?))>0 OR instr(lower(id),lower(?))>0 OR instr(lower(title),lower(?))>0 OR instr(lower(note),lower(?))>0 OR EXISTS(SELECT 1 FROM messages m WHERE m.conversation_id=rows.id AND instr(lower(m.body),lower(?))>0))');
+      args.push(needle,needle,needle,needle,needle);
     }
     if(agent!=='all'){where.push('EXISTS(SELECT 1 FROM tasks t WHERE t.conversation_id=rows.id AND t.agent=?)');args.push(normalized);}
     const base=[
       'WITH rows AS (',
       'SELECT c.id,c.state,c.created,c.rowid AS sortrow,',
       '(SELECT m.body FROM messages m WHERE m.conversation_id=c.id ORDER BY m.seq LIMIT 1) AS preview,',
-      '(SELECT GROUP_CONCAT(DISTINCT t.agent) FROM tasks t WHERE t.conversation_id=c.id) AS agents,',
+      "(SELECT GROUP_CONCAT(DISTINCT t.agent) FROM tasks t WHERE t.conversation_id=c.id) AS agents,",
+      "COALESCE((SELECT x.title FROM conversation_meta x WHERE x.conversation_id=c.id),'') AS title,",
+      "COALESCE((SELECT x.note FROM conversation_meta x WHERE x.conversation_id=c.id),'') AS note,",
+      "COALESCE((SELECT x.priority FROM conversation_meta x WHERE x.conversation_id=c.id),'normal') AS priority,",
+      "COALESCE((SELECT x.pinned FROM conversation_meta x WHERE x.conversation_id=c.id),0) AS pinned,",
       '(SELECT COUNT(*) FROM tasks t WHERE t.conversation_id=c.id) AS total,',
       "(SELECT COUNT(*) FROM tasks t WHERE t.conversation_id=c.id AND t.state='pending') AS pending,",
       "(SELECT COUNT(*) FROM tasks t WHERE t.conversation_id=c.id AND t.state='processing') AS processing,",
@@ -161,12 +215,15 @@ export class Store {
     const {base,where,args}=this.conversationFilters(options);
     return this.one(base+' SELECT COUNT(*) AS n FROM rows'+where,...args).n;
   }
-  listConversations({limit=30,offset=0,status='all',search='',agent='all',scope='all'}={}) {
+  listConversations({limit=30,offset=0,status='all',search='',agent='all',scope='all',pinned='all',priority='all',sort='recent'}={}) {
     assert(Number.isInteger(limit)&&limit>=1&&limit<=100&&Number.isInteger(offset)&&offset>=0&&offset<=100000,'Phân trang không hợp lệ');
     this.recover();
-    const {base,where,args}=this.conversationFilters({status,search,agent,scope});
-    return this.q(base+' SELECT id,state,created,preview,agents,total,pending,processing,completed,failed,status FROM rows'+where+
-      ' ORDER BY created DESC,sortrow DESC LIMIT ? OFFSET ?',...args,limit,offset);
+    const {base,where,args}=this.conversationFilters({status,search,agent,scope,pinned,priority,sort});
+    const order=sort==='oldest'?'created ASC,sortrow ASC':
+      sort==='priority'?"pinned DESC,CASE priority WHEN 'high' THEN 3 WHEN 'normal' THEN 2 ELSE 1 END DESC,created DESC,sortrow DESC":
+      'pinned DESC,created DESC,sortrow DESC';
+    return this.q(base+' SELECT id,state,created,preview,agents,title,note,priority,pinned,total,pending,processing,completed,failed,status FROM rows'+where+
+      ' ORDER BY '+order+' LIMIT ? OFFSET ?',...args,limit,offset);
   }
   trackDiscord(cid,messageId) { if(typeof messageId==='string'&&/^\d{17,20}$/.test(messageId))this.run('INSERT OR IGNORE INTO discord_feedback(message_id,conversation_id) VALUES(?,?)',messageId,cid); }
   discordConversationId(messageId) {

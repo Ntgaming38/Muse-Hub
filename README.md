@@ -1,4 +1,4 @@
-# Muse AI Hub v1.2.0
+# Muse AI Hub v1.3.0
 
 Hub độc lập dành cho 3 tài khoản Muse AI, hỗ trợ một bot dùng chung hoặc ba bot Discord riêng. Cả ba bot chạy trong **một chương trình, một Bridge và một cơ sở dữ liệu** trên PC hoặc VPS; không cần ba VPS. Không phụ thuộc RAPTOR, Gemini API hay Muse2API. Bridge dùng Node.js, HTTP REST và SQLite (WAL). Mỗi Muse giữ key riêng và chủ động kết nối từ VM ra Bridge.
 
@@ -121,7 +121,7 @@ Các lệnh cũ `@muse-01`, `@muse-02`, `@muse-03` và `@AI_01`, `@AI_02`, `@AI_
 
 **Từ v1.0.6:** Giao diện Discord (tin nhắn kết quả, webhook, `!status`, `!show`, thông báo và phần dự phòng khi thiếu quyền) và đầu ra `npm run ctl` / `npm run demo` chỉ hiển thị ba tên tiếng Việt. Cả nội dung do Muse tự viết như `AI Lập Trình (muse-02)` cũng được làm sạch thành `AI Lập Trình` khi gửi ra Discord. Nội dung gốc lưu trong SQLite và dữ liệu giao thức REST/connector vẫn giữ nguyên để không làm hỏng API, hàng đợi hoặc nhiệm vụ cũ. Bản vá không thể sửa các tin nhắn đã gửi lên Discord trước khi nâng cấp. Nếu Muse trả mã định danh trong đoạn mã kỹ thuật, phần hiển thị trên Discord cũng sẽ đổi thành tên AI; hãy xem bản gốc qua API nếu cần giữ nguyên mã.
 
-## 4. Dashboard web (v1.2.0)
+## 4. Dashboard web (v1.3.0)
 
 Dashboard chạy **cùng tiến trình Node.js, cùng cổng HTTP** với Bridge và các bot Discord (không cần React build hay hosting riêng). Truy cập **`/dashboard`** sau khi đặt `DASHBOARD_PASSWORD` (mật khẩu *riêng biệt* với `OWNER_API_KEY`, dài ít nhất 16 ký tự). Mặc định dashboard tắt khi không đặt mật khẩu, còn Bridge và Discord hoạt động bình thường.
 
@@ -133,6 +133,10 @@ Dashboard chạy **cùng tiến trình Node.js, cùng cổng HTTP** với Bridge
 - **Mã nội bộ:** giữ nguyên trong Bridge/SQLite nhưng dashboard đổi thành **AI Quản Lý / AI Lập Trình / AI Kiểm Duyệt**. Hub không chỉnh sửa nội dung đã gửi lên Discord trước đó.
 
 Khi chạy local: thêm `DASHBOARD_PASSWORD` vào `.env`, chạy `npm start`, mở `http://127.0.0.1:8787/dashboard`. Nếu đặt `NODE_ENV=production`, chỉ truy cập qua HTTPS để trình duyệt gửi Secure cookie.
+
+**Thiết kế và chức năng bản 1.3.0:** giao diện quản trị mới có sidebar, trang đăng nhập, chế độ sáng/tối, các khối thống kê và cảnh báo. Nhiệm vụ hỗ trợ **danh sách + Kanban, tìm kiếm toàn nội dung, lọc theo AI/trạng thái/ưu tiên, chỉ xem mục ghim, sắp xếp và CSV**. Nhấn vào nhiệm vụ để mở drawer xem hội thoại, các lượt thực hiện và chỉnh **tên, ghi chú, độ ưu tiên, trạng thái ghim**; giao việc tiếp hoặc hủy khi cần. Có trang Đội ngũ AI, Hoạt động, Phân tích và Hệ thống. Ghi chú chỉ dùng nội bộ Dashboard, **không tự gửi cho Muse**. Bảng SQLite `conversation_meta` được tạo tự động khi Hub khởi động; không chỉnh sửa khóa API hoặc dữ liệu nhiệm vụ cũ.
+
+**Thao tác nhanh:** `Ctrl+K` mở tìm kiếm; `Ctrl+N` tạo nhiệm vụ mới; phím `/` tập trung vào tìm kiếm khi không đang gõ trong biểu mẫu. Trạng thái “có tín hiệu” chỉ phản ánh lần gọi API gần nhất, không chứng minh AI đang suy luận. Dùng mật khẩu `DASHBOARD_PASSWORD` ít nhất 16 ký tự để bật dashboard.
 
 **Triển khai Botkeep.cloud:** chỉ thực hiện sau khi GitHub Actions đạt cả Node.js 22 và 24, gồm `npm test`, `npm run smoke`, `npm run demo`, và kiểm thử trình duyệt local trên Windows; xem [DEPLOY_BOTKEEP.md](DEPLOY_BOTKEEP.md). Khi triển khai trên Botkeep, `SERVER_PORT` do nền tảng cấp được ưu tiên hơn `PORT` và nếu không đặt HOST, Hub tự bind `0.0.0.0`. Mỗi Muse cần cập nhật URL Bridge sang tên miền HTTPS của Botkeep; nếu hostname truy cập được thì không cần Tailscale.
 
