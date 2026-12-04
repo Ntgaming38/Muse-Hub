@@ -98,8 +98,9 @@ test('Pro dashboard: CSV export requires authentication and neutralizes spreadsh
   assert.match(response.headers.get('content-type'),/text\/csv/);
   assert.match(response.headers.get('content-disposition'),/attachment/);
   assert.equal(response.headers.get('cache-control'),'no-store');
-  const csv=await response.text();
-  assert.ok(csv.startsWith('\uFEFF'));
+  const bytes=new Uint8Array(await response.arrayBuffer());
+  assert.deepEqual([...bytes.slice(0,3)],[239,187,191]);
+  const csv=new TextDecoder().decode(bytes);
   assert.match(csv,/"'=HYPERLINK\(""https:\/\/bad.example"",""Click""\)"/);
   assert.ok(csv.includes('Yêu cầu'));
   assert.ok(csv.includes('AI Quản Lý'));
