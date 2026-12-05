@@ -78,7 +78,8 @@ async function checkTheme(name){
 }
 
 try{
-  store.create({target:'AI Lập Trình',title:'Dashboard quality check',priority:'high',text:'Synthetic local browser test. No real AI work.'});
+  const sample=store.create({target:'AI Lập Trình',title:'Dashboard quality check',priority:'high',text:'Synthetic local browser test. No real AI work.'});
+  store.peek('muse-01');
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
   const url='http://127.0.0.1:'+server.address().port+'/dashboard';
   const args=['--headless=new','--disable-dev-shm-usage','--no-first-run','--no-default-browser-check',
@@ -109,6 +110,12 @@ try{
   await screenshot('01-login-light');
   await evaluate("document.getElementById('password').value="+JSON.stringify(password)+";document.querySelector('#loginForm button[type=submit]').click()");
   await wait(()=>evaluate("!document.getElementById('shell').hidden && document.getElementById('statPending').textContent==='1' && document.querySelectorAll('#overviewAgents .agent-card').length===3"),'authenticated overview');
+  await wait(()=>evaluate("document.querySelectorAll('#overviewAgents .presence-badge.online').length===1 && document.querySelectorAll('#overviewAgents .presence-badge.offline').length===2"),'online/offline agent badges');
+  assert.ok(await evaluate("document.querySelector('#overviewAgents .agent-card').textContent.includes('AI Quản Lý') && document.querySelector('#overviewAgents .agent-card').textContent.includes('Online')"));
+  assert.match(await evaluate("document.getElementById('sidebarPresence').textContent"),/1\/3 AI Online/);
+  await click('.nav-link[data-page="agents"]');
+  await wait(()=>evaluate("!document.getElementById('agentsPage').hidden && document.querySelectorAll('#agentsGrid .presence-badge.online').length===1 && document.querySelectorAll('#agentsGrid .presence-badge.offline').length===2"),'agent detail presence');
+  await click('.nav-link[data-page="overview"]');
   const light=await checkTheme('light');
   await screenshot('02-overview-light');
   await click('#themeButton');
@@ -124,7 +131,26 @@ try{
   await click('#kanbanBoard .kanban-task');
   await wait(()=>evaluate("document.getElementById('detailDialog').open && document.getElementById('detailHeading').textContent.includes('Dashboard quality check')"),'task detail');
   await screenshot('05-detail-dark');
+  // Active work cannot be deleted; confirm cancel first, then use the Kanban trash control.
+  assert.ok(await evaluate("document.getElementById('deleteConversation').hidden"));
   await click('#detailDialog [data-close]');
+  await click('#kanbanBoard .delete-action');
+  await wait(()=>evaluate("document.getElementById('detailDialog').open && !document.getElementById('cancelConversation').hidden"),'active delete blocked');
+  await click('#detailDialog [data-close]');
+  store.cancel(sample.conversationId);
+  await click('#refreshButton');
+  await wait(()=>evaluate("document.querySelector('#kanbanBoard .delete-action[title=\"Xóa nhiệm vụ\"]')!==null"),'cancelled task refreshed');
+  await click('#kanbanBoard .delete-action[title="Xóa nhiệm vụ"]');
+  await wait(()=>evaluate("document.getElementById('deleteDialog').open"),'delete confirmation');
+  await click('#deleteBack');
+  await wait(()=>evaluate("!document.getElementById('deleteDialog').open"),'delete dismissed');
+  assert.equal(store.conversation(sample.conversationId).state,'cancelled');
+  await click('#kanbanBoard .delete-action[title="Xóa nhiệm vụ"]');
+  await wait(()=>evaluate("document.getElementById('deleteDialog').open"),'delete reconfirmed');
+  await screenshot('08-delete-confirmation');
+  await click('#deleteConfirm');
+  await wait(()=>evaluate("!document.getElementById('deleteDialog').open && document.querySelectorAll('#kanbanBoard .kanban-task').length===0 && document.getElementById('taskTotal').textContent.includes('0 / 0')"),'task deleted');
+  assert.throws(()=>store.conversation(sample.conversationId),e=>e.status===404);
   await click('.nav-link[data-page="overview"]');
   await view(375,812,true);
   await wait(()=>evaluate('innerWidth === 375'),'mobile viewport');
@@ -142,7 +168,7 @@ try{
   await click('#logout');
   await wait(()=>evaluate("document.getElementById('shell').hidden && !document.getElementById('loginScreen').hidden"),'logout');
   assert.deepEqual(errors,[],'browser runtime exceptions');
-  console.log('BROWSER UI OK: light/dark glass, login, task list, Kanban, detail, 375px mobile, logout');
+  console.log('BROWSER UI OK: light/dark glass, login, task list, Kanban, detail, online/offline, delete confirmation, 375px mobile, logout');
 }finally{
   for(const item of pending.values()){clearTimeout(item.timeout);item.reject(Error('Test closed'));}
   if(socket)socket.close();

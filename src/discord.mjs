@@ -68,7 +68,7 @@ export async function handleDiscordMessage(msg,store,cfg){
     }else if(request){target=request.target;body=request.text;}
     if(!body)return await send(channel,'Hãy nhập nội dung nhiệm vụ sau tên bot. Ví dụ: `@AI Lập Trình Lập bản nháp`.');
     const r=store.create({target,text:body,sourceId:msg.id});
-    store.trackDiscord(r.conversationId,msg.id);
+    if(!r.deleted)store.trackDiscord(r.conversationId,msg.id);
   }catch(e){console.error('Không thể xử lý lệnh Discord:',e.name);await send(channel,e.status?e.message:'Không thể xử lý lệnh. Dùng `!help`.').catch(()=>{});}
 }
 export async function syncDiscordFeedback(store,channel,botId,shouldStop=()=>false){

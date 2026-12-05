@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.2 — 2026-12-05
+- Thêm Online/Offline riêng cho từng AI, tổng số kết nối và lần liên lạc cuối tại Tổng quan/Đội ngũ AI; xác định theo tín hiệu Bridge 3 phút, làm mới mỗi 12 giây và báo chưa xác định khi dashboard không lấy được trạng thái.
+- Thêm xóa nhiệm vụ/hội thoại từ danh sách, Kanban, lịch sử và chi tiết, kèm xác nhận xóa vĩnh viễn. Chỉ xóa hội thoại đã kết thúc hoặc hủy, kiểm tra session/CSRF và xóa dữ liệu liên quan trong một transaction SQLite.
+- Không xóa tin nhắn đã gửi Discord; giữ source ID tối thiểu để tránh giao lại khi sự kiện gốc được gửi trùng. Làm mới danh sách, hoạt động và thống kê.
+- Giữ giao diện Glass sáng/tối và API nhận việc của Muse; bổ sung kiểm thử tự động API, SQLite và Chromium. Kiểm thử Windows local trước khi triển khai Botkeep.
+
+
 ## 1.3.1 — 2026-12-05
 - Đổi dashboard sang glassmorphism sáng/tối: nền gradient, thẻ kính mờ, sidebar và topbar nổi, nút gradient, biểu đồ và cửa sổ chi tiết đồng bộ màu.
 - Giữ biểu mẫu và nội dung đọc có bề mặt đục; hỗ trợ fallback không có backdrop-filter, chế độ giảm độ trong suốt, reduced motion và forced colors; không thêm tài nguyên từ CDN.

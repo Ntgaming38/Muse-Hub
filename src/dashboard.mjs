@@ -162,7 +162,7 @@ export function createDashboard(store, { password = '', secureCookie = false } =
         send(res, 200, { authenticated: true, csrfToken: session.csrf, expiresAt: session.expires });
         return true;
       }
-      if (method === 'POST' || method === 'PATCH') {
+      if (method === 'POST' || method === 'PATCH' || method === 'DELETE') {
         if (req.headers[csrfHeader] !== session.csrf || req.headers['sec-fetch-site'] === 'cross-site') {
           throw new HttpError(403, 'Yêu cầu không hợp lệ (CSRF)');
         }
@@ -173,7 +173,10 @@ export function createDashboard(store, { password = '', secureCookie = false } =
         return true;
       }
       if (method === 'GET' && path === '/dashboard/api/overview') {
-        send(res, 200, { agents: displayForUser(store.status()), overview: store.dashboardOverview(), serverTime: Date.now() });
+        const serverTime=Date.now();
+        const presenceTimeoutMs=180000;
+        const agents=store.status().map(agent=>({...agent,connection:agent.lastSeen!==null&&serverTime-agent.lastSeen<presenceTimeoutMs?'online':'offline'}));
+        send(res, 200, { agents: displayForUser(agents), overview: store.dashboardOverview(), serverTime, presenceTimeoutMs });
         return true;
       }
       if (method === 'GET' && path === '/dashboard/api/conversations') {
@@ -217,6 +220,9 @@ export function createDashboard(store, { password = '', secureCookie = false } =
         const [, id, action] = match;
         if (method === 'GET' && !action) {
           send(res, 200, publicConversation(store, id)); return true;
+        }
+        if (method === 'DELETE' && !action) {
+          send(res, 200, store.deleteConversation(id)); return true;
         }
         if (method === 'PATCH' && action === 'meta') {
           const payload = await jsonBody(req);

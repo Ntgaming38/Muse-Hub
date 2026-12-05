@@ -17,6 +17,7 @@ export class Store {
       CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id), agent TEXT NOT NULL, sender TEXT NOT NULL, body TEXT NOT NULL, state TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, lease_token TEXT, lease_until INTEGER, created INTEGER NOT NULL, result TEXT);
       CREATE INDEX IF NOT EXISTS tasks_agent ON tasks(agent,state,created);
       CREATE TABLE IF NOT EXISTS presence(agent TEXT PRIMARY KEY, seen INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS deleted_sources(source_id TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS conversation_meta(
         conversation_id TEXT PRIMARY KEY REFERENCES conversations(id) ON DELETE CASCADE,
         title TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
@@ -44,7 +45,7 @@ export class Store {
     title=title.trim();
     if(sourceId!==null) assert(typeof sourceId==='string' && sourceId.length<=100,'sourceId không hợp lệ');
     return this.tx(()=>{
-      if(sourceId!==null) { const previous=this.one('SELECT id FROM conversations WHERE source_id=?',sourceId); if(previous) return {conversationId:previous.id,duplicate:true}; }
+      if(sourceId!==null) { const previous=this.one('SELECT id FROM conversations WHERE source_id=?',sourceId); if(previous) return {conversationId:previous.id,duplicate:true}; if(this.one('SELECT source_id FROM deleted_sources WHERE source_id=?',sourceId))return {conversationId:null,duplicate:true,deleted:true}; }
       const id=randomUUID(); this.run("INSERT INTO conversations VALUES(?,'active',?,?)",id,this.clock(),sourceId);
       if(title||priority!=='normal')this.run('INSERT INTO conversation_meta(conversation_id,title,priority,updated) VALUES(?,?,?,?)',id,title,priority,this.clock());
       this.message(id,'owner',text,1);
@@ -102,6 +103,22 @@ export class Store {
     });
   }
   cancel(cid) { return this.tx(()=>{const c=this.one('SELECT state FROM conversations WHERE id=?',cid);assert(c,'Không tìm thấy cuộc hội thoại',404);if(c.state!=='active')return {state:c.state};this.run("UPDATE conversations SET state='cancelled' WHERE id=?",cid);this.run("UPDATE tasks SET state='cancelled',lease_token=NULL,lease_until=NULL WHERE conversation_id=? AND state IN ('pending','processing')",cid);this.message(cid,'system','Đã hủy theo yêu cầu của chủ sở hữu.');return {state:'cancelled'};}); }
+  deleteConversation(id) {
+    return this.tx(()=>{
+      const c=this.one('SELECT id,state,source_id FROM conversations WHERE id=?',id);
+      assert(c,'Không tìm thấy cuộc hội thoại',404);
+      const active=this.one("SELECT COUNT(*) AS n FROM tasks WHERE conversation_id=? AND state IN ('pending','processing')",id).n;
+      assert(c.state!=='active'&&!active,'Hãy hủy nhiệm vụ đang chờ hoặc đang xử lý trước khi xóa.',409);
+      // Retain only the source identifier to prevent redelivery of a deleted task.
+      if(c.source_id!==null)this.run('INSERT OR IGNORE INTO deleted_sources(source_id) VALUES(?)',c.source_id);
+      this.run('DELETE FROM discord_feedback WHERE conversation_id=?',id);
+      this.run('DELETE FROM conversation_meta WHERE conversation_id=?',id);
+      this.run('DELETE FROM messages WHERE conversation_id=?',id);
+      this.run('DELETE FROM tasks WHERE conversation_id=?',id);
+      this.run('DELETE FROM conversations WHERE id=?',id);
+      return {deleted:true,conversationId:id};
+    });
+  }
   status() { return this.tx(()=>{this.recover();return Object.keys(AGENTS).map(agent=>({agent,...AGENTS[agent],lastSeen:this.one('SELECT seen FROM presence WHERE agent=?',agent)?.seen??null,counts:Object.fromEntries(this.q('SELECT state,COUNT(*) AS n FROM tasks WHERE agent=? GROUP BY state',agent).map(r=>[r.state,r.n]))}));}); }
   conversation(id) { const c=this.one('SELECT id,state,created FROM conversations WHERE id=?',id);assert(c,'Không tìm thấy cuộc hội thoại',404);return {...c,messages:this.q('SELECT sender,body AS text,created FROM messages WHERE conversation_id=? ORDER BY seq',id),tasks:this.q('SELECT id,agent,state,attempts FROM tasks WHERE conversation_id=? ORDER BY rowid',id)}; }
   getConversationMeta(id) {
