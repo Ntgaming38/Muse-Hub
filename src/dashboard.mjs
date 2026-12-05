@@ -9,6 +9,7 @@ const assets = Object.freeze({
   '/dashboard': ['text/html; charset=utf-8', readFileSync(new URL('index.html', root))],
   '/dashboard/app.js': ['text/javascript; charset=utf-8', readFileSync(new URL('app.js', root))],
   '/dashboard/app.css': ['text/css; charset=utf-8', readFileSync(new URL('app.css', root))],
+  '/dashboard/workspace.js': ['text/javascript; charset=utf-8', readFileSync(new URL('workspace.js', root))],
 });
 const digest = value => createHash('sha256').update(value).digest('hex');
 const COOKIE = 'muse_hub_session';
@@ -26,13 +27,13 @@ function send(res, status, payload, extra = {}) {
   res.writeHead(status, { ...securityHeaders, 'Content-Type': 'application/json; charset=utf-8', ...extra });
   res.end(JSON.stringify(payload));
 }
-async function jsonBody(req) {
+async function jsonBody(req, maxBytes=16384) {
   if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) throw new HttpError(415, 'Cần Content-Type: application/json');
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > 16384) throw new HttpError(413, 'Yêu cầu vượt quá giới hạn 16 KB');
+    if (size > maxBytes) throw new HttpError(413, 'Yêu cầu vượt quá giới hạn dung lượng');
     chunks.push(chunk);
   }
   let data;
@@ -51,6 +52,8 @@ function publicConversation(store, id) {
   return {
     ...c,
     meta: store.getConversationMeta(id),
+    projectId:store.one('SELECT project_id FROM workspace_links WHERE conversation_id=?',id)?.project_id??null,
+    attachments:store.workspace.filesForConversation(id),
     messages: c.messages.map(m => ({...m,sender:displayName(m.sender),text:displayText(m.text)})),
     tasks: c.tasks.map(t => ({...t,agent:displayName(t.agent)})),
   };
@@ -176,7 +179,7 @@ export function createDashboard(store, { password = '', secureCookie = false } =
         const serverTime=Date.now();
         const presenceTimeoutMs=180000;
         const agents=store.status().map(agent=>({...agent,connection:agent.lastSeen!==null&&serverTime-agent.lastSeen<presenceTimeoutMs?'online':'offline'}));
-        send(res, 200, { agents: displayForUser(agents), overview: store.dashboardOverview(), serverTime, presenceTimeoutMs });
+        send(res, 200, { agents: displayForUser(agents), overview: store.dashboardOverview(), serverTime, presenceTimeoutMs,noticeCount:store.workspace.notices().filter(n=>!n.read).length });
         return true;
       }
       if (method === 'GET' && path === '/dashboard/api/conversations') {
@@ -214,6 +217,38 @@ export function createDashboard(store, { password = '', secureCookie = false } =
           'Content-Disposition':'attachment; filename="muse-hub-conversations.csv"'});
         res.end(csv);
         return true;
+      }
+      if(path.startsWith('/dashboard/api/workspace')){
+        const w=store.workspace,sub=path.slice('/dashboard/api/workspace'.length);
+        if(method==='GET'&&sub===''){send(res,200,w.list());return true;}
+        if(method==='POST'&&sub==='/projects'){send(res,200,w.saveProject(await jsonBody(req)));return true;}
+        if(method==='POST'&&sub==='/documents'){send(res,200,w.saveDoc(await jsonBody(req)));return true;}
+        if(method==='POST'&&sub==='/files'){send(res,201,w.uploadFile(await jsonBody(req,750000)));return true;}
+        if(method==='POST'&&sub==='/submit'){send(res,201,w.submit(await jsonBody(req,65536)));return true;}
+        if(method==='POST'&&sub==='/schedules'){send(res,201,w.schedule(await jsonBody(req,65536)));return true;}
+        if(method==='POST'&&sub==='/notices/read'){send(res,200,w.markNotices());return true;}
+        if(method==='GET'&&sub==='/backup'){send(res,200,w.backup(),{'Content-Disposition':'attachment; filename="muse-hub-backup.json"'});return true;}
+        if(method==='POST'&&sub==='/restore'){
+          const data=await jsonBody(req,13*1024*1024);send(res,200,w.restoreBackup(data.backup,data.confirmation));return true;
+        }
+        const match=sub.match(/^\/(projects|documents|files|approvals|schedules|trash|conversations)\/([0-9a-fA-F-]{36})(?:\/(download|decide|toggle|restore|purge|project))?$/);
+        if(match){
+          const [,kind,id,action]=match;
+          if(method==='GET'&&kind==='projects'&&!action){send(res,200,{items:w.projectRows(id)});return true;}
+          if(method==='GET'&&kind==='documents'&&!action){send(res,200,w.get('workspace_docs',id,'tài liệu'));return true;}
+          if(method==='DELETE'&&kind==='documents'&&!action){send(res,200,w.deleteDoc(id));return true;}
+          if(method==='DELETE'&&kind==='files'&&!action){send(res,200,w.deleteFile(id));return true;}
+          if(method==='GET'&&kind==='files'&&action==='download'){
+            const f=w.file(id);res.writeHead(200,{...securityHeaders,'Content-Type':'application/octet-stream','Content-Disposition':"attachment; filename*=UTF-8''"+encodeURIComponent(f.name)});res.end(Buffer.from(f.data,'base64'));return true;
+          }
+          if(method==='POST'&&kind==='approvals'&&action==='decide'){const b=await jsonBody(req);send(res,200,w.decide(id,b.approved));return true;}
+          if(method==='POST'&&kind==='schedules'&&action==='toggle'){const b=await jsonBody(req);send(res,200,w.scheduleAction(id,b.enabled));return true;}
+          if(method==='DELETE'&&kind==='schedules'&&!action){send(res,200,w.removeSchedule(id));return true;}
+          if(method==='POST'&&kind==='trash'&&action==='restore'){send(res,200,w.restoreTrash(id));return true;}
+          if(method==='POST'&&kind==='trash'&&action==='purge'){const b=await jsonBody(req);send(res,200,w.purgeTrash(id,b.confirmation));return true;}
+          if(method==='PATCH'&&kind==='conversations'&&action==='project'){const b=await jsonBody(req);send(res,200,w.assignProject(id,b.projectId??null));return true;}
+        }
+        throw new HttpError(404,'Không tìm thấy công cụ Workspace');
       }
       if (method === 'GET' && path === '/dashboard/api/conversations/delete-preview') {
         send(res, 200, store.previewDeleteAll()); return true;

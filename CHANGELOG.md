@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0 — 2026-12-05
+- Thêm Không gian AI: chat, dự án, quy trình tuần tự, lịch, phê duyệt, tài liệu/tệp, thông báo, thùng rác, sao lưu và hiệu suất.
+- Migration SQLite bổ sung bảng workspace, giữ dữ liệu, API key và protocol nhận việc cũ. Quy trình chống giao trùng; lịch bền vững; phê duyệt trước khi dispatch.
+- Tệp tối đa 512 KB/tệp, 8 MB kho; tải qua bearer và lease đúng nhiệm vụ; ảnh/PDF cần connector hỗ trợ tải.
+- Xóa đơn lẻ/hàng loạt chuyển hội thoại đã đóng vào thùng rác; hỗ trợ khôi phục lịch sử hoặc xóa vĩnh viễn có xác nhận. Backup JSON tối đa 12 MB, khôi phục chỉ vào Hub trống và không phát lại tác vụ/Discord.
+- Thêm chỉ số thực thi/chờ và thông báo thực tế, kiểm thử API/SQLite/Chromium. Giữ giao diện Glass và yêu cầu nghiệm thu Windows trước Botkeep.
+
+
 ## 1.3.3 — 2026-12-05
 - Chọn nhiều nhiệm vụ trong danh sách hoặc Kanban; chọn các mục đã tải, bỏ chọn và xóa nhóm tối đa 300 hội thoại mỗi lần.
 - Xóa tất cả hội thoại trong Hub (không giới hạn bởi bộ lọc hoặc phân trang) với tổng số thực tế, xác nhận bằng cụm từ XÓA TẤT CẢ và snapshot chống thay đổi giữa lúc xem và lúc xóa.

@@ -34,6 +34,10 @@ export function createApi(store,keys,{dashboardPassword='',dashboardSecureCookie
         else if(method==='POST'&&path==='/v1/agent/claim')data=store.claim(who);
         else if(method==='POST'&&/^\/v1\/agent\/tasks\/[^/]+\/complete$/.test(path))data=store.complete(who,path.split('/').at(-2),await body(req));
         else if(method==='POST'&&/^\/v1\/agent\/tasks\/[^/]+\/renew$/.test(path))data=store.renew(who,path.split('/').at(-2),(await body(req)).leaseToken);
+        else if(method==='GET'&&/^\/v1\/agent\/tasks\/[^/]+\/files\/[^/]+$/.test(path)){
+          const parts=path.split('/');const f=store.workspace.fileForAgent(who,parts.at(-3),parts.at(-1),req.headers['x-lease-token']);
+          data={id:f.id,name:f.name,mime:f.mime,size:f.size,data:f.data};
+        }
         else throw new HttpError(404,'Không tìm thấy đường dẫn API dành cho Muse');
       }
       reply(200,data);

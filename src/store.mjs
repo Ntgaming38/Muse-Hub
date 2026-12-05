@@ -3,6 +3,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { AGENTS, resolveAgentId } from './config.mjs';
+import { Workspace } from './workspace.mjs';
 export class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
 const assert = (condition, message, status = 400) => { if (!condition) throw new HttpError(status, message); };
 const clean = (value, max = 12000) => { assert(typeof value === 'string' && value.trim().length > 0 && value.length <= max, `Nội dung phải có từ 1 đến ${max} ký tự`); return value.trim(); };
@@ -29,12 +30,23 @@ export class Store {
       CREATE INDEX IF NOT EXISTS tasks_conversation_state ON tasks(conversation_id,state);
       CREATE INDEX IF NOT EXISTS discord_feedback_conversation ON discord_feedback(conversation_id);
       CREATE INDEX IF NOT EXISTS messages_outbox_sender ON messages(delivered,sender,seq);`);
+    this.txDepth=0;this.workspace=new Workspace(this);
   }
   close() { this.db.close(); }
   q(sql, ...args) { return this.db.prepare(sql).all(...args); }
   one(sql, ...args) { return this.db.prepare(sql).get(...args); }
   run(sql, ...args) { return this.db.prepare(sql).run(...args); }
-  tx(fn) { this.db.exec('BEGIN IMMEDIATE'); try { const r = fn(); this.db.exec('COMMIT'); return r; } catch(e) { this.db.exec('ROLLBACK'); throw e; } }
+  tx(fn) {
+    const nested=this.txDepth>0,savepoint='muse_nested_'+this.txDepth;
+    this.db.exec(nested?'SAVEPOINT '+savepoint:'BEGIN IMMEDIATE');this.txDepth++;
+    try {
+      const result=fn();this.db.exec(nested?'RELEASE '+savepoint:'COMMIT');return result;
+    }catch(e){
+      if(nested)this.db.exec('ROLLBACK TO '+savepoint+'; RELEASE '+savepoint);
+      else this.db.exec('ROLLBACK');
+      throw e;
+    }finally{this.txDepth--;}
+  }
   message(cid, sender, body, delivered = 0) { this.run('INSERT INTO messages(conversation_id,sender,body,created,delivered) VALUES(?,?,?,?,?)', cid,sender,body,this.clock(),delivered); }
   enqueue(cid, agent, sender, body) { const id = randomUUID(); this.run("INSERT INTO tasks(id,conversation_id,agent,sender,body,state,created) VALUES(?,?,?,?,?,'pending',?)",id,cid,agent,sender,body,this.clock()); return id; }
   create({target='muse-01', text, sourceId=null, title='', priority='normal'} = {}) {
@@ -57,6 +69,7 @@ export class Store {
     target=resolveAgentId(target);
     text=clean(text);assert(target==='all'||validAgent(target),'Không xác định được người nhận');
     return this.tx(()=>{const c=this.one('SELECT state FROM conversations WHERE id=?',cid);assert(c,'Không tìm thấy cuộc hội thoại',404);assert(c.state!=='cancelled','Cuộc hội thoại đã bị hủy',409);
+      assert(!this.workspace.managed(cid),'Quy trình tự động đang chạy; hãy chờ hoàn tất hoặc hủy trước khi giao việc thủ công',409);
       const targets=target==='all'?Object.keys(AGENTS):[target];const count=this.one('SELECT COUNT(*) AS n FROM tasks WHERE conversation_id=?',cid).n;
       assert(count+targets.length<=this.maxTurns,'Đã đạt giới hạn số lượt; hãy bắt đầu cuộc hội thoại mới',409);
       this.run("UPDATE conversations SET state='active' WHERE id=?",cid);this.message(cid,'owner',text,1);
@@ -69,7 +82,7 @@ export class Store {
     for(const t of expired) {
       const failed=t.attempts>=this.maxAttempts;
       this.run('UPDATE tasks SET state=?,lease_token=NULL,lease_until=NULL WHERE id=?',failed?'failed':'pending',t.id);
-      if(failed) this.message(t.conversation_id,'system',`${AGENTS[t.agent]?.name||t.agent}: nhiệm vụ thất bại sau khi hết thời hạn xử lý.`);
+      if(failed){this.message(t.conversation_id,'system',`${AGENTS[t.agent]?.name||t.agent}: nhiệm vụ thất bại sau khi hết thời hạn xử lý.`);this.workspace.finishMetric(t.id);this.workspace.advanceWorkflow(t.conversation_id);}
       this.settle(t.conversation_id);
     }
   }
@@ -80,8 +93,10 @@ export class Store {
     const t=this.one("SELECT * FROM tasks WHERE agent=? AND state='pending' ORDER BY created,rowid LIMIT 1",agent); if(!t) return {task:null};
     const leaseToken=randomUUID(),leaseUntil=this.clock()+this.leaseMs;
     this.run("UPDATE tasks SET state='processing',attempts=attempts+1,lease_token=?,lease_until=? WHERE id=?",leaseToken,leaseUntil,t.id);
+    this.workspace.startMetric(t.id);
+    const attachments=this.workspace.filesForConversation(t.conversation_id).map(f=>({...f,path:'/v1/agent/tasks/'+t.id+'/files/'+f.id}));
     const context=this.q('SELECT sender,body AS text,created FROM messages WHERE conversation_id=? ORDER BY seq',t.conversation_id);
-    return {task:{id:t.id,conversationId:t.conversation_id,agent:t.agent,sender:t.sender,text:t.body,leaseToken,leaseUntil,context,turnBudgetRemaining:Math.max(0,this.maxTurns-this.one('SELECT COUNT(*) AS n FROM tasks WHERE conversation_id=?',t.conversation_id).n)}};
+    return {task:{id:t.id,conversationId:t.conversation_id,agent:t.agent,sender:t.sender,text:t.body,leaseToken,leaseUntil,context,turnBudgetRemaining:Math.max(0,this.maxTurns-this.one('SELECT COUNT(*) AS n FROM tasks WHERE conversation_id=?',t.conversation_id).n),...(attachments.length?{attachments}:{})}};
   }); }
   activeTask(agent,id,token) { const t=this.one('SELECT * FROM tasks WHERE id=? AND agent=?',id,agent); assert(t,'Không tìm thấy nhiệm vụ',404); assert(t.state==='processing' && typeof token==='string' && t.lease_token===token && t.lease_until>this.clock(),'Quyền xử lý nhiệm vụ đã hết hạn, bị hủy hoặc không hợp lệ',409); return t; }
   renew(agent,id,token) { return this.tx(()=>{this.activeTask(agent,id,token);this.touch(agent);const leaseUntil=this.clock()+this.leaseMs;this.run('UPDATE tasks SET lease_until=? WHERE id=?',leaseUntil,id);return {leaseUntil};}); }
@@ -96,13 +111,15 @@ export class Store {
       this.run('UPDATE tasks SET state=?,result=?,lease_until=NULL WHERE id=?',failed?'failed':'completed',text,id);
       this.message(t.conversation_id,agent,failed?`[THẤT BẠI] ${text}`:text);
       const count=this.one('SELECT COUNT(*) AS n FROM tasks WHERE conversation_id=?',t.conversation_id).n;
-      const accepted=followups.slice(0,Math.max(0,this.maxTurns-count));
+      const managed=this.workspace.managed(t.conversation_id);
+      const accepted=managed?[]:followups.slice(0,Math.max(0,this.maxTurns-count));
       for(const f of accepted) {this.message(t.conversation_id,agent,`→ ${AGENTS[f.to].name}: ${f.text}`);this.enqueue(t.conversation_id,f.to,agent,f.text);}
-      if(accepted.length<followups.length) this.message(t.conversation_id,'system','Cuộc hội thoại đã đạt giới hạn số lượt. Đã dừng giao thêm nhiệm vụ.');
+      if(accepted.length<followups.length) this.message(t.conversation_id,'system',managed?'Hub tự điều phối quy trình; không tạo lượt chuyển giao thủ công.':'Cuộc hội thoại đã đạt giới hạn số lượt. Đã dừng giao thêm nhiệm vụ.');
+      this.workspace.finishMetric(id);this.workspace.advanceWorkflow(t.conversation_id);
       this.settle(t.conversation_id);return {acceptedFollowups:accepted.length,blockedFollowups:followups.length-accepted.length};
     });
   }
-  cancel(cid) { return this.tx(()=>{const c=this.one('SELECT state FROM conversations WHERE id=?',cid);assert(c,'Không tìm thấy cuộc hội thoại',404);if(c.state!=='active')return {state:c.state};this.run("UPDATE conversations SET state='cancelled' WHERE id=?",cid);this.run("UPDATE tasks SET state='cancelled',lease_token=NULL,lease_until=NULL WHERE conversation_id=? AND state IN ('pending','processing')",cid);this.message(cid,'system','Đã hủy theo yêu cầu của chủ sở hữu.');return {state:'cancelled'};}); }
+  cancel(cid) { return this.tx(()=>{const c=this.one('SELECT state FROM conversations WHERE id=?',cid);assert(c,'Không tìm thấy cuộc hội thoại',404);if(c.state!=='active')return {state:c.state};this.run("UPDATE conversations SET state='cancelled' WHERE id=?",cid);this.run("UPDATE tasks SET state='cancelled',lease_token=NULL,lease_until=NULL WHERE conversation_id=? AND state IN ('pending','processing')",cid);this.workspace.cancelWorkflow(cid);this.message(cid,'system','Đã hủy theo yêu cầu của chủ sở hữu.');return {state:'cancelled'};}); }
   // The snapshot represents the exact set and eligibility of conversations at confirmation time.
   deleteSnapshot() {
     const rows=this.q("SELECT c.id,c.state,EXISTS(SELECT 1 FROM tasks t WHERE t.conversation_id=c.id AND t.state IN ('pending','processing')) AS busy FROM conversations c ORDER BY c.id");
@@ -124,7 +141,8 @@ export class Store {
         const current=this.deleteSnapshot();
         assert(current.snapshot===snapshot,'Danh sách nhiệm vụ đã thay đổi. Hãy mở lại hộp xác nhận.',409);
         assert(current.active===0,'Hãy hủy hoặc hoàn tất các nhiệm vụ đang hoạt động trước khi xóa tất cả.',409);
-        // One atomic deletion; retain source identifiers solely to prevent Discord event replay.
+        for(const row of this.q('SELECT id FROM conversations'))this.workspace.historySnapshot(row.id);
+        // One atomic move to trash; retain source identifiers solely to prevent Discord event replay.
         this.run('INSERT OR IGNORE INTO deleted_sources(source_id) SELECT source_id FROM conversations WHERE source_id IS NOT NULL');
         for(const table of ['discord_feedback','conversation_meta','messages','tasks','conversations'])this.run('DELETE FROM '+table);
         return {deletedCount:current.total};
@@ -138,6 +156,7 @@ export class Store {
         return c;
       });
       for(const c of rows){
+        this.workspace.historySnapshot(c.id);
         if(c.source_id!==null)this.run('INSERT OR IGNORE INTO deleted_sources(source_id) VALUES(?)',c.source_id);
         for(const table of ['discord_feedback','conversation_meta','messages','tasks'])this.run('DELETE FROM '+table+' WHERE conversation_id=?',c.id);
         this.run('DELETE FROM conversations WHERE id=?',c.id);

@@ -9,6 +9,7 @@
   <title>Muse AI Hub — Control Center</title>
   <link rel="stylesheet" href="/dashboard/app.css">
   <script src="/dashboard/app.js" defer></script>
+  <script src="/dashboard/workspace.js" defer></script>
 </head>
 <body>
   <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -51,7 +52,7 @@
         <p>Điều hành nhóm AI, theo dõi tiến độ và giữ mọi cuộc hội thoại trong một trải nghiệm thống nhất.</p>
         <div class="story-agents"><span class="story-agent">01 <strong>Quản Lý</strong></span><span class="story-agent">02 <strong>Lập Trình</strong></span><span class="story-agent">03 <strong>Kiểm Duyệt</strong></span></div>
       </div>
-      <div class="story-bottom">MUSE HUB <span>•</span> CONTROL CENTER 1.3.3</div>
+      <div class="story-bottom">MUSE HUB <span>•</span> CONTROL CENTER 1.4.0</div>
       <div class="story-orbit orbit-one"></div><div class="story-orbit orbit-two"></div><div class="story-orbit orbit-three"></div>
     </div>
     <div class="login-form-panel">
@@ -76,6 +77,7 @@
         <button type="button" class="nav-link" data-page="tasks"><svg class="ico"><use href="#i-list"></use></svg> Nhiệm vụ <span id="navPending" class="nav-count" hidden>0</span></button>
         <button type="button" class="nav-link" data-page="history"><svg class="ico"><use href="#i-clock"></use></svg> Lịch sử</button>
         <span class="nav-group-label">ĐIỀU PHỐI</span>
+        <button type="button" class="nav-link" data-page="workspace"><svg class="ico"><use href="#i-message"></use></svg> Không gian AI <span id="workspaceNoticeCount" class="nav-count" hidden>0</span></button>
         <button type="button" class="nav-link" data-page="agents"><svg class="ico"><use href="#i-users"></use></svg> Đội ngũ AI</button>
         <button type="button" class="nav-link" data-page="activity"><svg class="ico"><use href="#i-activity"></use></svg> Hoạt động</button>
         <button type="button" class="nav-link" data-page="analytics"><svg class="ico"><use href="#i-chart"></use></svg> Phân tích</button>
@@ -185,8 +187,66 @@
             <section class="panel export-panel"><div class="panel-head"><div><h2>Công cụ nhanh</h2><p>Tiện ích quản trị không tiết lộ bí mật</p></div></div><button id="exportAll" type="button" class="tool-row"><span class="tool-icon"><svg class="ico"><use href="#i-down"></use></svg></span><span><strong>Xuất dữ liệu nhiệm vụ</strong><small>CSV, tối đa 1.000 dòng</small></span><svg class="ico"><use href="#i-chevron"></use></svg></button><button id="copyHealth" type="button" class="tool-row"><span class="tool-icon"><svg class="ico"><use href="#i-copy"></use></svg></span><span><strong>Sao chép URL kiểm tra Bridge</strong><small>Địa chỉ /health của máy chủ hiện tại</small></span><svg class="ico"><use href="#i-chevron"></use></svg></button></section>
           </div>
         </section>
+
+        <section class="page" id="workspacePage" hidden>
+          <div class="page-lead"><div><span class="eyebrow">MUSE WORKSPACE</span><h1>Không gian làm việc AI</h1><p>Điều phối dự án, trò chuyện, tự động hóa và quản lý dữ liệu ở cùng một nơi.</p></div><button type="button" id="wsNewTask" class="btn btn-primary"><svg class="ico"><use href="#i-plus"></use></svg> Giao việc nâng cao</button></div>
+          <nav class="ws-tabs" aria-label="Công cụ không gian AI">
+            <button type="button" class="ws-tab active" data-ws-tab="chat">Phòng chat</button>
+            <button type="button" class="ws-tab" data-ws-tab="projects">Dự án</button>
+            <button type="button" class="ws-tab" data-ws-tab="workflows">Quy trình</button>
+            <button type="button" class="ws-tab" data-ws-tab="schedules">Lịch giao việc</button>
+            <button type="button" class="ws-tab" data-ws-tab="approvals">Phê duyệt</button>
+            <button type="button" class="ws-tab" data-ws-tab="library">Kho tài liệu &amp; tệp</button>
+            <button type="button" class="ws-tab" data-ws-tab="notices">Thông báo <span id="wsNoticeCount" class="ws-count"></span></button>
+            <button type="button" class="ws-tab" data-ws-tab="trash">Thùng rác</button>
+            <button type="button" class="ws-tab" data-ws-tab="backup">Sao lưu</button>
+            <button type="button" class="ws-tab" data-ws-tab="reports">Hiệu suất</button>
+          </nav>
+          <section id="wsComposer" class="panel ws-panel ws-composer" hidden aria-labelledby="wsComposerHeading">
+            <div class="panel-head"><div><h2 id="wsComposerHeading">Tạo yêu cầu mới</h2><p>Chọn dự án, kiến thức, tệp, AI và điều kiện giao việc.</p></div><button id="wsCloseComposer" class="icon-btn" type="button" aria-label="Đóng"><svg class="ico"><use href="#i-close"></use></svg></button></div>
+            <form id="wsComposeForm" class="ws-form">
+              <div class="ws-form-grid"><label>Loại yêu cầu<select id="wsKind"><option value="task">Nhiệm vụ</option><option value="chat">Phòng chat mới</option><option value="workflow">Quy trình ba bước</option></select></label><label>Tiêu đề<input id="wsTitle" maxlength="100" placeholder="Tên cuộc trò chuyện hoặc công việc"></label></div>
+              <div class="ws-form-grid"><label id="wsTargetField">AI nhận việc<select id="wsTarget"><option value="AI Quản Lý">AI Quản Lý</option><option value="AI Lập Trình">AI Lập Trình</option><option value="AI Kiểm Duyệt">AI Kiểm Duyệt</option><option value="all">Cả nhóm AI</option></select></label><label>Dự án<select id="wsProject"><option value="">Không gắn dự án</option></select></label><label>Ưu tiên<select id="wsPriority"><option value="normal">Bình thường</option><option value="high">Cao</option><option value="low">Thấp</option></select></label></div>
+              <label>Nội dung<textarea id="wsText" rows="5" maxlength="10000" required placeholder="Mục tiêu, yêu cầu và tiêu chí nghiệm thu…"></textarea></label>
+              <div class="ws-form-grid"><label>Tài liệu dùng chung (tối đa 3)<select id="wsDocsSelect" multiple size="4" aria-label="Tài liệu đính kèm"></select></label><label>Tệp đính kèm (tối đa 3)<select id="wsFilesSelect" multiple size="4" aria-label="Tệp đính kèm"></select></label></div>
+              <p class="helper-text">Giữ Ctrl để chọn nhiều mục. Tài liệu được thêm vào yêu cầu; ảnh/PDF cần connector Muse hỗ trợ tải tệp qua API.</p>
+              <label class="ws-check"><input id="wsRequireApproval" class="bulk-check" type="checkbox"> Cần chủ sở hữu duyệt trước khi giao cho AI</label>
+              <label class="ws-check"><input id="wsScheduleEnabled" class="bulk-check" type="checkbox"> Giao việc theo lịch</label>
+              <div id="wsScheduleFields" class="ws-form-grid" hidden><label>Thời điểm (giờ thiết bị)<input id="wsDue" type="datetime-local"></label><label>Lặp lại<select id="wsRepeat"><option value="0">Một lần</option><option value="86400000">Mỗi 24 giờ</option><option value="604800000">Mỗi 7 ngày</option></select></label></div>
+              <p class="helper-text">Tối đa 12.000 ký tự sau khi thêm tài liệu. Quy trình tự động luôn bắt đầu từ AI Quản Lý và dừng khi có lỗi.</p>
+              <div class="ws-form-actions"><button id="wsSubmitRequest" type="submit" class="btn btn-primary">Tạo yêu cầu</button></div>
+            </form>
+          </section>
+          <section id="wsChatPane" class="ws-pane">
+            <div class="ws-chat-layout">
+              <aside class="panel ws-panel ws-chat-sidebar"><div class="panel-head"><div><h2>Cuộc trò chuyện</h2><p>Mỗi phòng là một hội thoại được lưu trong Hub.</p></div><button id="wsNewChat" class="icon-btn" type="button" aria-label="Chat mới"><svg class="ico"><use href="#i-plus"></use></svg></button></div><div id="wsChatList" class="ws-list"></div></aside>
+              <div class="panel ws-panel ws-chat-main"><div class="panel-head"><div><h2 id="wsChatHeading">Chọn phòng chat</h2><p id="wsChatStatus">Chat trực tiếp với một AI hoặc cả nhóm, không cần mở Discord.</p></div><button id="wsChatDetail" class="btn btn-secondary" type="button" disabled>Chi tiết</button></div><div id="wsChatThread" class="ws-thread"></div><form id="wsChatReply" class="ws-form" hidden><label>Gửi tiếp cho<select id="wsChatTarget"><option value="AI Quản Lý">AI Quản Lý</option><option value="AI Lập Trình">AI Lập Trình</option><option value="AI Kiểm Duyệt">AI Kiểm Duyệt</option><option value="all">Cả nhóm AI</option></select></label><label>Tin nhắn<textarea id="wsChatText" rows="3" maxlength="12000" required placeholder="Nhập nội dung trao đổi…"></textarea></label><div class="ws-form-actions"><span class="helper-text">Tối đa số lượt theo cấu hình Hub.</span><button type="submit" class="btn btn-primary">Gửi tin</button></div></form></div>
+            </div>
+          </section>
+          <section id="wsProjectsPane" class="ws-pane" hidden>
+            <div class="ws-two"><section class="panel ws-panel"><div class="panel-head"><div><h2>Quản lý dự án</h2><p>Gom hội thoại, nhiệm vụ và quy trình theo repository.</p></div></div><div id="wsProjectsList" class="ws-list"></div></section><section class="panel ws-panel"><div class="panel-head"><div><h2 id="wsProjectFormHeading">Thêm dự án</h2></div></div><form id="wsProjectForm" class="ws-form"><input id="wsProjectEditId" type="hidden"><label>Tên dự án<input id="wsProjectName" maxlength="100" required></label><label>URL GitHub (không bắt buộc)<input id="wsProjectRepo" type="url" maxlength="400" placeholder="https://github.com/owner/repo"></label><label>Mô tả<textarea id="wsProjectDesc" rows="4" maxlength="2000"></textarea></label><div class="ws-form-actions"><button id="wsProjectReset" type="button" class="btn btn-secondary">Tạo mới</button><button type="submit" class="btn btn-primary">Lưu dự án</button></div></form></section></div>
+            <section class="panel ws-panel ws-spaced"><div class="panel-head"><div><h2 id="wsProjectTasksHeading">Nhiệm vụ trong dự án</h2><p>Chọn dự án ở trên để xem các hội thoại liên quan.</p></div></div><form id="wsAssignForm" class="ws-inline-form" hidden><input id="wsAssignId" required placeholder="Dán ID hội thoại đang có" aria-label="ID hội thoại cần gán"><button type="submit" class="btn btn-secondary">Gán vào dự án</button></form><div id="wsProjectTasks" class="ws-list"></div></section>
+          </section>
+          <section id="wsWorkflowsPane" class="ws-pane" hidden>
+            <div class="panel ws-panel"><div class="panel-head"><div><h2>Quy trình tự động</h2><p>Quản Lý → Lập Trình → Kiểm Duyệt. Bước sau chỉ được giao khi bước trước thành công.</p></div><button id="wsNewWorkflow" type="button" class="btn btn-primary">Tạo quy trình</button></div><div class="ws-flow-legend"><span>01 · Lập kế hoạch</span><span>→</span><span>02 · Triển khai</span><span>→</span><span>03 · Kiểm duyệt</span></div><div id="wsWorkflowsList" class="ws-list"></div></div>
+          </section>
+          <section id="wsSchedulesPane" class="ws-pane" hidden>
+            <div class="panel ws-panel"><div class="panel-head"><div><h2>Lịch giao việc</h2><p>Chạy khi Hub hoạt động; nếu bỏ lỡ nhiều chu kỳ chỉ giao một lượt khi khởi động lại.</p></div><button id="wsNewSchedule" type="button" class="btn btn-primary">Đặt lịch</button></div><div id="wsSchedulesList" class="ws-list"></div></div>
+          </section>
+          <section id="wsApprovalsPane" class="ws-pane" hidden>
+            <div class="panel ws-panel"><div class="panel-head"><div><h2>Yêu cầu phê duyệt</h2><p>Chặn yêu cầu trước khi giao đến Muse. Không kiểm soát hành động riêng bên trong app Muse.</p></div></div><div id="wsApprovalsList" class="ws-list"></div></div>
+          </section>
+          <section id="wsLibraryPane" class="ws-pane" hidden>
+            <div class="ws-two"><section class="panel ws-panel"><div class="panel-head"><div><h2>Kho kiến thức</h2><p>Hướng dẫn, quy định, bối cảnh và tiêu chí nghiệm thu.</p></div></div><div id="wsDocsList" class="ws-list"></div><form id="wsDocForm" class="ws-form ws-spaced"><input id="wsDocEditId" type="hidden"><label>Tên tài liệu<input id="wsDocTitle" maxlength="100" required></label><label>Nội dung<textarea id="wsDocBody" maxlength="8000" rows="6" required></textarea></label><div class="ws-form-actions"><button id="wsDocReset" class="btn btn-secondary" type="button">Tạo mới</button><button type="submit" class="btn btn-primary">Lưu tài liệu</button></div></form></section>
+              <section class="panel ws-panel"><div class="panel-head"><div><h2>Tệp đính kèm</h2><p>Ảnh, PDF, JSON, văn bản hoặc log; tối đa 512 KB/tệp, 8 MB toàn kho.</p></div></div><form id="wsUploadForm" class="ws-form"><label>Chọn tệp<input id="wsUploadFile" type="file" required></label><button type="submit" class="btn btn-primary">Tải tệp lên</button></form><div id="wsFilesList" class="ws-list ws-spaced"></div></section></div>
+          </section>
+          <section id="wsNoticesPane" class="ws-pane" hidden><div class="panel ws-panel"><div class="panel-head"><div><h2>Thông báo vận hành</h2><p>AI Offline, lỗi, quá hạn 10 phút, phê duyệt hoặc lỗi lịch. Tự cập nhật.</p></div><button id="wsReadAll" class="btn btn-secondary" type="button">Đánh dấu đã đọc</button></div><div id="wsNoticesList" class="ws-list"></div></div></section>
+          <section id="wsTrashPane" class="ws-pane" hidden><div class="panel ws-panel"><div class="panel-head"><div><h2>Thùng rác</h2><p>Khôi phục các hội thoại xóa từ v1.4.0; không tự giao lại việc hay gửi lại Discord.</p></div></div><div id="wsTrashList" class="ws-list"></div></div></section>
+          <section id="wsBackupPane" class="ws-pane" hidden><div class="ws-two"><section class="panel ws-panel"><div class="panel-head"><div><h2>Sao lưu dữ liệu</h2><p>JSON gồm lịch sử, dự án, tài liệu, tệp, lịch, phê duyệt, thùng rác và chỉ số. Không gồm mật khẩu, API key cấu hình hay lease token.</p></div></div><a class="btn btn-primary ws-download" href="/dashboard/api/workspace/backup" download="muse-hub-backup.json"><svg class="ico"><use href="#i-down"></use></svg> Tải bản sao lưu JSON</a><p class="helper-text ws-spaced">Tối đa 12 MB. File có thể chứa nội dung riêng tư do bạn lưu, hãy giữ an toàn. Với dữ liệu lớn, sao lưu thư mục SQLite khi Hub đã dừng.</p></section><section class="panel ws-panel"><div class="panel-head"><div><h2>Khôi phục bản sao lưu</h2><p>Chỉ nhập vào Hub trống, không ghi đè. Công việc đang chạy sẽ được hủy; lịch sẽ tắt và yêu cầu chờ duyệt sẽ bị từ chối để tránh chạy lại ngoài ý muốn.</p></div></div><form id="wsRestoreForm" class="ws-form"><label>Tệp JSON<input id="wsBackupFile" type="file" accept=".json,application/json" required></label><label>Nhập KHÔI PHỤC để xác nhận<input id="wsRestorePhrase" required autocomplete="off"></label><button class="btn btn-danger" type="submit">Khôi phục dữ liệu</button></form></section></div></section>
+          <section id="wsReportsPane" class="ws-pane" hidden><div class="panel ws-panel"><div class="panel-head"><div><h2>Hiệu suất từng AI</h2><p>Tỷ lệ thành công tính trên nhiệm vụ hoàn tất/thất bại. Thời gian thực thi đo từ lần nhận gần nhất; chỉ có số liệu thời gian từ v1.4.0.</p></div></div><div id="wsReportsList" class="ws-report-grid"></div></div></section>
+        </section>
       </main>
-      <footer class="app-footer"><span>© Muse AI Hub · Control Center v1.3.3</span><span>Được bảo vệ bằng phiên đăng nhập riêng · <span id="footerStatus">Bridge đang chạy</span></span></footer>
+      <footer class="app-footer"><span>© Muse AI Hub · Control Center v1.4.0</span><span>Được bảo vệ bằng phiên đăng nhập riêng · <span id="footerStatus">Bridge đang chạy</span></span></footer>
     </div>
   </div>
 
@@ -211,7 +271,7 @@
       <button type="button" role="tab" class="detail-tab" data-detail-tab="notes" aria-selected="false">Ghi chú &amp; ưu tiên</button>
     </div>
     <div class="drawer-body">
-      <div id="detailMessagesPane" class="detail-pane"><div id="detailMessages" class="message-stream"></div></div>
+      <div id="detailMessagesPane" class="detail-pane"><div id="detailAttachments" class="ws-attachments" hidden></div><div id="detailMessages" class="message-stream"></div></div>
       <div id="detailTasksPane" class="detail-pane" hidden><div id="detailTasks" class="task-steps"></div></div>
       <div id="detailNotesPane" class="detail-pane" hidden>
         <div class="detail-meta-form"><label for="detailTitleInput">Tên công việc</label><input id="detailTitleInput" maxlength="100" placeholder="Đặt tên dễ nhận biết">
@@ -228,12 +288,12 @@
     </form>
   </dialog>
   <dialog id="deleteDialog" class="dialog dialog-create dialog-delete" aria-labelledby="deleteHeading" aria-describedby="deleteDescription">
-    <div class="dialog-top"><div><span class="delete-mark"><svg class="ico"><use href="#i-trash"></use></svg></span><h2 id="deleteHeading">Xóa nhiệm vụ này?</h2><p id="deleteDescription">Toàn bộ hội thoại, kết quả, ghi chú và nhiệm vụ con trong Hub sẽ bị xóa vĩnh viễn. Tin đã gửi trên Discord không bị xóa.</p></div></div>
-    <div class="delete-body"><strong id="deleteTitle"></strong><p class="helper-text">Không thể khôi phục từ dashboard sau khi xóa.</p><p id="deleteError" class="form-error" role="alert"></p><div class="dialog-footer"><button type="button" id="deleteBack" class="btn btn-secondary" autofocus>Quay lại</button><button type="button" id="deleteConfirm" class="btn btn-danger"><svg class="ico"><use href="#i-trash"></use></svg> Xóa vĩnh viễn</button></div></div>
+    <div class="dialog-top"><div><span class="delete-mark"><svg class="ico"><use href="#i-trash"></use></svg></span><h2 id="deleteHeading">Xóa nhiệm vụ này?</h2><p id="deleteDescription">Toàn bộ hội thoại, kết quả, ghi chú và nhiệm vụ con sẽ được chuyển vào thùng rác. Tin đã gửi trên Discord không bị xóa.</p></div></div>
+    <div class="delete-body"><strong id="deleteTitle"></strong><p class="helper-text">Có thể khôi phục từ Không gian AI → Thùng rác.</p><p id="deleteError" class="form-error" role="alert"></p><div class="dialog-footer"><button type="button" id="deleteBack" class="btn btn-secondary" autofocus>Quay lại</button><button type="button" id="deleteConfirm" class="btn btn-danger"><svg class="ico"><use href="#i-trash"></use></svg> Chuyển vào thùng rác</button></div></div>
   </dialog>
   <dialog id="bulkDeleteDialog" class="dialog dialog-create dialog-delete" aria-labelledby="bulkDeleteHeading" aria-describedby="bulkDeleteDescription">
-    <div class="dialog-top"><div><span class="delete-mark"><svg class="ico"><use href="#i-trash"></use></svg></span><h2 id="bulkDeleteHeading">Xóa hàng loạt?</h2><p id="bulkDeleteDescription">Nhiệm vụ và dữ liệu liên quan trong Hub sẽ bị xóa vĩnh viễn. Tin đã gửi trên Discord không bị xóa.</p></div></div>
-    <div class="delete-body"><strong id="bulkDeleteSummary"></strong><div id="bulkPhraseField" hidden><label for="bulkDeletePhrase">Nhập XÓA TẤT CẢ để xác nhận</label><input id="bulkDeletePhrase" type="text" autocomplete="off" spellcheck="false" placeholder="XÓA TẤT CẢ"></div><p class="helper-text" id="bulkDeleteHint"></p><p id="bulkDeleteError" class="form-error" role="alert"></p><div class="dialog-footer"><button type="button" id="bulkDeleteBack" class="btn btn-secondary" autofocus>Quay lại</button><button type="button" id="bulkDeleteConfirm" class="btn btn-danger" disabled><svg class="ico"><use href="#i-trash"></use></svg> Xóa vĩnh viễn</button></div></div>
+    <div class="dialog-top"><div><span class="delete-mark"><svg class="ico"><use href="#i-trash"></use></svg></span><h2 id="bulkDeleteHeading">Xóa hàng loạt?</h2><p id="bulkDeleteDescription">Nhiệm vụ và dữ liệu liên quan sẽ được chuyển vào thùng rác. Tin đã gửi trên Discord không bị xóa.</p></div></div>
+    <div class="delete-body"><strong id="bulkDeleteSummary"></strong><div id="bulkPhraseField" hidden><label for="bulkDeletePhrase">Nhập XÓA TẤT CẢ để xác nhận</label><input id="bulkDeletePhrase" type="text" autocomplete="off" spellcheck="false" placeholder="XÓA TẤT CẢ"></div><p class="helper-text" id="bulkDeleteHint"></p><p id="bulkDeleteError" class="form-error" role="alert"></p><div class="dialog-footer"><button type="button" id="bulkDeleteBack" class="btn btn-secondary" autofocus>Quay lại</button><button type="button" id="bulkDeleteConfirm" class="btn btn-danger" disabled><svg class="ico"><use href="#i-trash"></use></svg> Chuyển vào thùng rác</button></div></div>
   </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>

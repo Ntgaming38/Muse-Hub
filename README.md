@@ -1,4 +1,4 @@
-# Muse AI Hub v1.3.3
+# Muse AI Hub v1.4.0
 
 Hub độc lập dành cho 3 tài khoản Muse AI, hỗ trợ một bot dùng chung hoặc ba bot Discord riêng. Cả ba bot chạy trong **một chương trình, một Bridge và một cơ sở dữ liệu** trên PC hoặc VPS; không cần ba VPS. Không phụ thuộc RAPTOR, Gemini API hay Muse2API. Bridge dùng Node.js, HTTP REST và SQLite (WAL). Mỗi Muse giữ key riêng và chủ động kết nối từ VM ra Bridge.
 
@@ -124,11 +124,27 @@ Các lệnh cũ `@muse-01`, `@muse-02`, `@muse-03` và `@AI_01`, `@AI_02`, `@AI_
 
 **Từ v1.0.6:** Giao diện Discord (tin nhắn kết quả, webhook, `!status`, `!show`, thông báo và phần dự phòng khi thiếu quyền) và đầu ra `npm run ctl` / `npm run demo` chỉ hiển thị ba tên tiếng Việt. Cả nội dung do Muse tự viết như `AI Lập Trình (muse-02)` cũng được làm sạch thành `AI Lập Trình` khi gửi ra Discord. Nội dung gốc lưu trong SQLite và dữ liệu giao thức REST/connector vẫn giữ nguyên để không làm hỏng API, hàng đợi hoặc nhiệm vụ cũ. Bản vá không thể sửa các tin nhắn đã gửi lên Discord trước khi nâng cấp. Nếu Muse trả mã định danh trong đoạn mã kỹ thuật, phần hiển thị trên Discord cũng sẽ đổi thành tên AI; hãy xem bản gốc qua API nếu cần giữ nguyên mã.
 
-## 4. Dashboard web (v1.3.3)
+## 4. Dashboard web (v1.4.0)
 
-**Xóa hàng loạt:** chọn các hội thoại đã kết thúc/hủy bằng checkbox ở Danh sách hoặc Kanban, hoặc chọn toàn bộ mục đủ điều kiện đang hiển thị (tối đa 300 mỗi lần), rồi nhấn Xóa đã chọn. Xóa tất cả bao gồm toàn bộ dữ liệu nhiệm vụ, kể cả ngoài bộ lọc và phân trang; xem tổng số và nhập `XÓA TẤT CẢ` để xác nhận. Nếu còn hội thoại đang hoạt động thì không cho xóa tất cả; cần hoàn tất hoặc hủy trước. Nếu dữ liệu thay đổi từ lúc xem xác nhận, mở lại hộp thoại. Không xóa tín hiệu kết nối AI, các bản sao lưu, hay tin đã gửi Discord.
+### Không gian AI — Workspace
 
-**Xóa nhiệm vụ:** nút thùng rác tại danh sách, Kanban, lịch sử hoặc nút Xóa nhiệm vụ trong chi tiết. Hủy việc đang chờ/đang xử lý trước khi xóa. Xác nhận xóa vĩnh viễn hội thoại, nhiệm vụ con, thông điệp và ghi chú trong SQLite; không xóa tin đã gửi Discord hoặc các bản sao lưu. Source ID được giữ riêng để chặn sự kiện tạo việc trùng lặp.
+- **Chat:** tạo phòng chat với một AI/cả nhóm, gửi tiếp trong cùng hội thoại, xem kết quả thật từ Bridge; giữ giới hạn lượt hiện có.
+- **Dự án:** tạo/sửa dự án, repo GitHub HTTPS, mô tả; gắn yêu cầu mới hoặc gán hội thoại cũ theo ID. Không tự truy cập hay sửa repository.
+- **Quy trình:** Quản Lý → Lập Trình → Kiểm Duyệt; bước sau chỉ giao khi bước trước thành công, không nhận followup thủ công khi đang chạy; dừng khi lỗi/hủy.
+- **Lịch:** một lần hoặc mỗi 24 giờ / 7 ngày; lưu SQLite, kiểm tra mỗi 5 giây khi Hub chạy. Nếu bỏ lỡ nhiều kỳ, giao một lượt và chuyển kỳ tiếp theo. Tạm dừng, bật lại, xóa lịch; lỗi sẽ tạm dừng.
+- **Phê duyệt:** giữ yêu cầu đến khi chủ sở hữu duyệt hoặc từ chối. Không phải sandbox hay cơ chế kiểm soát hành động riêng bên trong Muse.
+- **Kho tài liệu và tệp:** tạo/sửa/xóa tài liệu, chọn tối đa 3 tài liệu và 3 tệp mỗi yêu cầu; tổng prompt tối đa 12.000 ký tự. Tệp tối đa 512 KB, kho 8 MB; văn bản/log có đoạn trích; ảnh/PDF cần connector hỗ trợ tải qua API. Tệp chỉ dành cho chủ sở hữu và Muse đang giữ lease đúng nhiệm vụ.
+- **Thông báo:** AI offline, nhiệm vụ lỗi/quá 10 phút, yêu cầu duyệt, lỗi lịch; đánh dấu đã đọc. Thông báo trong web, không gửi push/email.
+- **Thùng rác:** xóa đơn lẻ/hàng loạt chuyển hội thoại đã đóng vào thùng rác; khôi phục hoặc xóa vĩnh viễn có xác nhận. Không gửi lại Discord hay khởi chạy lại lease. Không khôi phục được dữ liệu đã xóa trước 1.4.0.
+- **Sao lưu:** tải JSON tối đa 12 MB, không chứa bí mật cấu hình hay lease token; có thể chứa nội dung riêng tư đã lưu. Chỉ nhập vào Hub trống, không ghi đè; hủy công việc đang chạy, tắt lịch, từ chối yêu cầu chưa duyệt. Dữ liệu lớn: dừng Hub rồi sao lưu toàn bộ thư mục SQLite.
+- **Hiệu suất:** thống kê theo AI, tỷ lệ hoàn thành/(hoàn thành+thất bại), thời gian thực thi từ lần nhận gần nhất và chờ đến lần nhận đầu tiên. Chỉ đo từ 1.4.0.
+
+**Connector Muse:** claim có trường tùy chọn `attachments` gồm `id,name,mime,size,path`. Khi giữ lease, GET vào `path` tương đối với URL Bridge, kèm `Authorization: Bearer <khóa AI>` và `X-Lease-Token: <leaseToken>`. JSON trả `data` base64. Không đưa lease vào URL. Connector cũ vẫn nhận nhiệm vụ; đọc ảnh/PDF cần connector hỗ trợ tải tệp. Không tự cài connector.
+
+
+**Xóa hàng loạt:** chọn các hội thoại đã kết thúc/hủy bằng checkbox ở Danh sách hoặc Kanban, hoặc chọn toàn bộ mục đủ điều kiện đang hiển thị (tối đa 300 mỗi lần), rồi nhấn Xóa đã chọn. Xóa tất cả chuyển toàn bộ nhiệm vụ đã đóng vào thùng rác, kể cả ngoài bộ lọc và phân trang; xem tổng số và nhập `XÓA TẤT CẢ` để xác nhận. Nếu còn hội thoại đang hoạt động thì không cho xóa tất cả; cần hoàn tất hoặc hủy trước. Nếu dữ liệu thay đổi từ lúc xem xác nhận, mở lại hộp thoại. Không xóa tín hiệu kết nối AI, các bản sao lưu, hay tin đã gửi Discord.
+
+**Xóa nhiệm vụ:** nút thùng rác tại danh sách, Kanban, lịch sử hoặc nút Xóa nhiệm vụ trong chi tiết. Hủy việc đang chờ/đang xử lý trước khi xóa. Xác nhận chuyển hội thoại, nhiệm vụ con, thông điệp và ghi chú vào thùng rác SQLite; không xóa tin đã gửi Discord hoặc các bản sao lưu. Source ID được giữ riêng để chặn sự kiện tạo việc trùng lặp.
 
 **Online/Offline:** theo lần gọi Bridge gần nhất của từng AI; dưới 3 phút là Online, từ 3 phút trở lên hoặc chưa từng kết nối là Offline. Hiển thị tổng số và thời điểm kết nối cuối; dashboard tự làm mới mỗi 12 giây, báo chưa xác định nếu không lấy được dữ liệu. Đây không phải trạng thái Discord hay bằng chứng AI đang suy luận.
 
