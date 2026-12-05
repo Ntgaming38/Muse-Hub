@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { AGENTS, resolveAgentId } from './config.mjs';
@@ -103,21 +103,51 @@ export class Store {
     });
   }
   cancel(cid) { return this.tx(()=>{const c=this.one('SELECT state FROM conversations WHERE id=?',cid);assert(c,'Không tìm thấy cuộc hội thoại',404);if(c.state!=='active')return {state:c.state};this.run("UPDATE conversations SET state='cancelled' WHERE id=?",cid);this.run("UPDATE tasks SET state='cancelled',lease_token=NULL,lease_until=NULL WHERE conversation_id=? AND state IN ('pending','processing')",cid);this.message(cid,'system','Đã hủy theo yêu cầu của chủ sở hữu.');return {state:'cancelled'};}); }
-  deleteConversation(id) {
+  // The snapshot represents the exact set and eligibility of conversations at confirmation time.
+  deleteSnapshot() {
+    const rows=this.q("SELECT c.id,c.state,EXISTS(SELECT 1 FROM tasks t WHERE t.conversation_id=c.id AND t.state IN ('pending','processing')) AS busy FROM conversations c ORDER BY c.id");
+    const active=rows.filter(c=>c.state==='active'||c.busy).length;
+    const snapshot=createHash('sha256').update(JSON.stringify(rows.map(c=>[c.id,c.state,c.busy]))).digest('hex');
+    return {total:rows.length,active,deletable:rows.length-active,snapshot};
+  }
+  previewDeleteAll() { return this.tx(()=>this.deleteSnapshot()); }
+  deleteConversations({mode,ids,snapshot,confirmation}={}) {
+    assert(mode==='selected'||mode==='all','Chế độ xóa không hợp lệ');
+    if(mode==='selected'){
+      assert(Array.isArray(ids)&&ids.length>0&&ids.length<=300&&ids.every(id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)),'Hãy chọn từ 1 đến 300 nhiệm vụ hợp lệ');
+      ids=[...new Set(ids)];
+    }else{
+      assert(typeof snapshot==='string'&&/^[a-f0-9]{64}$/.test(snapshot)&&confirmation==='XÓA TẤT CẢ','Cần xác nhận xóa tất cả nhiệm vụ');
+    }
     return this.tx(()=>{
-      const c=this.one('SELECT id,state,source_id FROM conversations WHERE id=?',id);
-      assert(c,'Không tìm thấy cuộc hội thoại',404);
-      const active=this.one("SELECT COUNT(*) AS n FROM tasks WHERE conversation_id=? AND state IN ('pending','processing')",id).n;
-      assert(c.state!=='active'&&!active,'Hãy hủy nhiệm vụ đang chờ hoặc đang xử lý trước khi xóa.',409);
-      // Retain only the source identifier to prevent redelivery of a deleted task.
-      if(c.source_id!==null)this.run('INSERT OR IGNORE INTO deleted_sources(source_id) VALUES(?)',c.source_id);
-      this.run('DELETE FROM discord_feedback WHERE conversation_id=?',id);
-      this.run('DELETE FROM conversation_meta WHERE conversation_id=?',id);
-      this.run('DELETE FROM messages WHERE conversation_id=?',id);
-      this.run('DELETE FROM tasks WHERE conversation_id=?',id);
-      this.run('DELETE FROM conversations WHERE id=?',id);
-      return {deleted:true,conversationId:id};
+      if(mode==='all'){
+        const current=this.deleteSnapshot();
+        assert(current.snapshot===snapshot,'Danh sách nhiệm vụ đã thay đổi. Hãy mở lại hộp xác nhận.',409);
+        assert(current.active===0,'Hãy hủy hoặc hoàn tất các nhiệm vụ đang hoạt động trước khi xóa tất cả.',409);
+        // One atomic deletion; retain source identifiers solely to prevent Discord event replay.
+        this.run('INSERT OR IGNORE INTO deleted_sources(source_id) SELECT source_id FROM conversations WHERE source_id IS NOT NULL');
+        for(const table of ['discord_feedback','conversation_meta','messages','tasks','conversations'])this.run('DELETE FROM '+table);
+        return {deletedCount:current.total};
+      }
+      // Validate every selected item before making changes; a conflict rolls back the whole batch.
+      const rows=ids.map(id=>{
+        const c=this.one('SELECT id,state,source_id FROM conversations WHERE id=?',id);
+        assert(c,'Một nhiệm vụ đã không còn tồn tại. Hãy làm mới danh sách.',404);
+        const busy=this.one("SELECT COUNT(*) AS n FROM tasks WHERE conversation_id=? AND state IN ('pending','processing')",id).n;
+        assert(c.state!=='active'&&!busy,'Hãy hủy nhiệm vụ đang chờ hoặc đang xử lý trước khi xóa.',409);
+        return c;
+      });
+      for(const c of rows){
+        if(c.source_id!==null)this.run('INSERT OR IGNORE INTO deleted_sources(source_id) VALUES(?)',c.source_id);
+        for(const table of ['discord_feedback','conversation_meta','messages','tasks'])this.run('DELETE FROM '+table+' WHERE conversation_id=?',c.id);
+        this.run('DELETE FROM conversations WHERE id=?',c.id);
+      }
+      return {deletedCount:rows.length};
     });
+  }
+  deleteConversation(id) {
+    this.deleteConversations({mode:'selected',ids:[id]});
+    return {deleted:true,conversationId:id};
   }
   status() { return this.tx(()=>{this.recover();return Object.keys(AGENTS).map(agent=>({agent,...AGENTS[agent],lastSeen:this.one('SELECT seen FROM presence WHERE agent=?',agent)?.seen??null,counts:Object.fromEntries(this.q('SELECT state,COUNT(*) AS n FROM tasks WHERE agent=? GROUP BY state',agent).map(r=>[r.state,r.n]))}));}); }
   conversation(id) { const c=this.one('SELECT id,state,created FROM conversations WHERE id=?',id);assert(c,'Không tìm thấy cuộc hội thoại',404);return {...c,messages:this.q('SELECT sender,body AS text,created FROM messages WHERE conversation_id=? ORDER BY seq',id),tasks:this.q('SELECT id,agent,state,attempts FROM tasks WHERE conversation_id=? ORDER BY rowid',id)}; }

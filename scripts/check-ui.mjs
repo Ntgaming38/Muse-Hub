@@ -151,6 +151,39 @@ try{
   await click('#deleteConfirm');
   await wait(()=>evaluate("!document.getElementById('deleteDialog').open && document.querySelectorAll('#kanbanBoard .kanban-task').length===0 && document.getElementById('taskTotal').textContent.includes('0 / 0')"),'task deleted');
   assert.throws(()=>store.conversation(sample.conversationId),e=>e.status===404);
+  const first=store.create({text:'Bulk selection A',title:'Bulk selection A'}).conversationId;
+  const second=store.create({text:'Bulk selection B',title:'Bulk selection B'}).conversationId;
+  const active=store.create({text:'Keep active',title:'Keep active'}).conversationId;
+  store.cancel(first);store.cancel(second);
+  await wait(async()=>{await click('#refreshButton');return evaluate("document.querySelectorAll('#kanbanBoard .kanban-task').length===3");},'bulk fixture visible');
+  await click('#listView');
+  assert.equal(await evaluate("document.querySelectorAll('#taskRows .bulk-task-check:disabled').length"),1);
+  await click('#selectLoadedTasks');
+  await wait(()=>evaluate("document.getElementById('bulkSelectedCount').textContent==='Đã chọn 2'"),'select loaded eligible');
+  await click('#boardView');
+  assert.equal(await evaluate("document.querySelectorAll('#kanbanBoard .bulk-task-check:checked').length"),2);
+  await click('#deleteSelectedTasks');
+  await wait(()=>evaluate("document.getElementById('bulkDeleteDialog').open && !document.getElementById('bulkDeleteConfirm').disabled"),'selected delete confirmation');
+  await screenshot('09-bulk-selected-confirmation');
+  await click('#bulkDeleteConfirm');
+  await wait(()=>evaluate("!document.getElementById('bulkDeleteDialog').open && document.querySelectorAll('#kanbanBoard .kanban-task').length===1"),'selected deletion');
+  assert.equal(store.countConversations(),1);
+  assert.equal(store.conversation(active).state,'active');
+  await click('#deleteAllTasks');
+  await wait(()=>evaluate("document.getElementById('bulkDeleteSummary').textContent.includes('1 đang hoạt động')"),'all deletion blocks active');
+  await evaluate("(()=>{const p=document.getElementById('bulkDeletePhrase');p.value='XÓA TẤT CẢ';p.dispatchEvent(new Event('input'));})()");
+  assert.ok(await evaluate("document.getElementById('bulkDeleteConfirm').disabled"));
+  await click('#bulkDeleteBack');
+  store.cancel(active);
+  const more=store.create({text:'Delete across filters'}).conversationId;store.cancel(more);
+  await click('#deleteAllTasks');
+  await wait(()=>evaluate("document.getElementById('bulkDeleteSummary').textContent.includes('2 nhiệm vụ') && document.getElementById('bulkDeleteSummary').textContent.includes('0 đang hoạt động')"),'all delete preview');
+  assert.ok(await evaluate("document.getElementById('bulkDeleteConfirm').disabled"));
+  await evaluate("(()=>{const p=document.getElementById('bulkDeletePhrase');p.value='XÓA TẤT CẢ';p.dispatchEvent(new Event('input'));})()");
+  await screenshot('10-bulk-all-confirmation');
+  await click('#bulkDeleteConfirm');
+  await wait(()=>evaluate("!document.getElementById('bulkDeleteDialog').open && document.getElementById('taskTotal').textContent.includes('0 / 0')"),'all deletion');
+  assert.equal(store.countConversations(),0);
   await click('.nav-link[data-page="overview"]');
   await view(375,812,true);
   await wait(()=>evaluate('innerWidth === 375'),'mobile viewport');
@@ -168,7 +201,7 @@ try{
   await click('#logout');
   await wait(()=>evaluate("document.getElementById('shell').hidden && !document.getElementById('loginScreen').hidden"),'logout');
   assert.deepEqual(errors,[],'browser runtime exceptions');
-  console.log('BROWSER UI OK: light/dark glass, login, task list, Kanban, detail, online/offline, delete confirmation, 375px mobile, logout');
+  console.log('BROWSER UI OK: light/dark glass, login, task list, Kanban, detail, online/offline, single/selected/all delete confirmation, 375px mobile, logout');
 }finally{
   for(const item of pending.values()){clearTimeout(item.timeout);item.reject(Error('Test closed'));}
   if(socket)socket.close();

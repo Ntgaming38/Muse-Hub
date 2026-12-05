@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.3 — 2026-12-05
+- Chọn nhiều nhiệm vụ trong danh sách hoặc Kanban; chọn các mục đã tải, bỏ chọn và xóa nhóm tối đa 300 hội thoại mỗi lần.
+- Xóa tất cả hội thoại trong Hub (không giới hạn bởi bộ lọc hoặc phân trang) với tổng số thực tế, xác nhận bằng cụm từ XÓA TẤT CẢ và snapshot chống thay đổi giữa lúc xem và lúc xóa.
+- Không tự hủy nhiệm vụ đang hoạt động; phải hoàn tất hoặc hủy chúng trước khi xóa. Xóa nhóm trong một transaction, giữ tín hiệu AI và source ID chống gửi lại sự kiện Discord.
+- Bảo vệ API bằng session/CSRF; bổ sung kiểm thử hồi quy và trình duyệt. Giữ giao diện Glass, không tự triển khai Botkeep.
+
+
 ## 1.3.2 — 2026-12-05
 - Thêm Online/Offline riêng cho từng AI, tổng số kết nối và lần liên lạc cuối tại Tổng quan/Đội ngũ AI; xác định theo tín hiệu Bridge 3 phút, làm mới mỗi 12 giây và báo chưa xác định khi dashboard không lấy được trạng thái.
 - Thêm xóa nhiệm vụ/hội thoại từ danh sách, Kanban, lịch sử và chi tiết, kèm xác nhận xóa vĩnh viễn. Chỉ xóa hội thoại đã kết thúc hoặc hủy, kiểm tra session/CSRF và xóa dữ liệu liên quan trong một transaction SQLite.

@@ -215,6 +215,13 @@ export function createDashboard(store, { password = '', secureCookie = false } =
         res.end(csv);
         return true;
       }
+      if (method === 'GET' && path === '/dashboard/api/conversations/delete-preview') {
+        send(res, 200, store.previewDeleteAll()); return true;
+      }
+      if (method === 'POST' && path === '/dashboard/api/conversations/bulk-delete') {
+        const payload=await jsonBody(req);
+        send(res, 200, store.deleteConversations(payload)); return true;
+      }
       const match = path.match(/^\/dashboard\/api\/conversations\/([0-9a-fA-F-]{36})(?:\/(reply|cancel|meta))?$/);
       if (match) {
         const [, id, action] = match;

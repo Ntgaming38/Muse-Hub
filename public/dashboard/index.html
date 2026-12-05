@@ -51,7 +51,7 @@
         <p>Điều hành nhóm AI, theo dõi tiến độ và giữ mọi cuộc hội thoại trong một trải nghiệm thống nhất.</p>
         <div class="story-agents"><span class="story-agent">01 <strong>Quản Lý</strong></span><span class="story-agent">02 <strong>Lập Trình</strong></span><span class="story-agent">03 <strong>Kiểm Duyệt</strong></span></div>
       </div>
-      <div class="story-bottom">MUSE HUB <span>•</span> CONTROL CENTER 1.3.2</div>
+      <div class="story-bottom">MUSE HUB <span>•</span> CONTROL CENTER 1.3.3</div>
       <div class="story-orbit orbit-one"></div><div class="story-orbit orbit-two"></div><div class="story-orbit orbit-three"></div>
     </div>
     <div class="login-form-panel">
@@ -134,7 +134,14 @@
               <button id="pinnedFilter" class="btn btn-filter" type="button" aria-pressed="false"><svg class="ico"><use href="#i-pin"></use></svg> Đã ghim</button>
             </div>
             <div class="results-bar"><span id="taskTotal">Đang tải nhiệm vụ...</span><button id="clearFilters" class="link-btn" type="button">Xóa bộ lọc</button></div>
-            <div id="listContent" class="table-scroll"><table><thead><tr><th>NHIỆM VỤ</th><th>AI THAM GIA</th><th>TRẠNG THÁI</th><th>ƯU TIÊN</th><th>THỜI GIAN</th><th></th></tr></thead><tbody id="taskRows"></tbody></table></div>
+            <div class="bulk-toolbar">
+              <label class="bulk-select-label"><input id="selectLoadedTasks" class="bulk-check" type="checkbox" aria-label="Chọn các nhiệm vụ có thể xóa đang hiển thị"> Chọn nhiệm vụ đang hiển thị</label>
+              <span id="bulkSelectedCount" class="bulk-count" role="status">Đã chọn 0</span>
+              <button id="clearTaskSelection" type="button" class="link-btn" disabled>Bỏ chọn</button>
+              <div class="bulk-actions"><button id="deleteSelectedTasks" type="button" class="btn btn-danger" disabled><svg class="ico"><use href="#i-trash"></use></svg> Xóa đã chọn</button><button id="deleteAllTasks" type="button" class="btn btn-danger"><svg class="ico"><use href="#i-trash"></use></svg> Xóa tất cả</button></div>
+            </div>
+            <p class="bulk-help">Chỉ chọn nhiệm vụ đã hoàn tất, thất bại hoặc hủy (tối đa 300 mỗi lần). Xóa tất cả áp dụng cả nhiệm vụ ngoài bộ lọc và mọi trang.</p>
+            <div id="listContent" class="table-scroll"><table><thead><tr><th class="selection-cell"><span class="sr-only">Chọn</span></th><th>NHIỆM VỤ</th><th>AI THAM GIA</th><th>TRẠNG THÁI</th><th>ƯU TIÊN</th><th>THỜI GIAN</th><th></th></tr></thead><tbody id="taskRows"></tbody></table></div>
             <div id="kanbanContent" class="kanban-wrap" hidden><div id="kanbanBoard" class="kanban-board"></div></div>
             <div class="list-footer"><span id="listSummary"></span><button id="loadMore" class="btn btn-secondary" type="button">Tải thêm nhiệm vụ</button></div>
           </div>
@@ -179,7 +186,7 @@
           </div>
         </section>
       </main>
-      <footer class="app-footer"><span>© Muse AI Hub · Control Center v1.3.2</span><span>Được bảo vệ bằng phiên đăng nhập riêng · <span id="footerStatus">Bridge đang chạy</span></span></footer>
+      <footer class="app-footer"><span>© Muse AI Hub · Control Center v1.3.3</span><span>Được bảo vệ bằng phiên đăng nhập riêng · <span id="footerStatus">Bridge đang chạy</span></span></footer>
     </div>
   </div>
 
@@ -223,6 +230,10 @@
   <dialog id="deleteDialog" class="dialog dialog-create dialog-delete" aria-labelledby="deleteHeading" aria-describedby="deleteDescription">
     <div class="dialog-top"><div><span class="delete-mark"><svg class="ico"><use href="#i-trash"></use></svg></span><h2 id="deleteHeading">Xóa nhiệm vụ này?</h2><p id="deleteDescription">Toàn bộ hội thoại, kết quả, ghi chú và nhiệm vụ con trong Hub sẽ bị xóa vĩnh viễn. Tin đã gửi trên Discord không bị xóa.</p></div></div>
     <div class="delete-body"><strong id="deleteTitle"></strong><p class="helper-text">Không thể khôi phục từ dashboard sau khi xóa.</p><p id="deleteError" class="form-error" role="alert"></p><div class="dialog-footer"><button type="button" id="deleteBack" class="btn btn-secondary" autofocus>Quay lại</button><button type="button" id="deleteConfirm" class="btn btn-danger"><svg class="ico"><use href="#i-trash"></use></svg> Xóa vĩnh viễn</button></div></div>
+  </dialog>
+  <dialog id="bulkDeleteDialog" class="dialog dialog-create dialog-delete" aria-labelledby="bulkDeleteHeading" aria-describedby="bulkDeleteDescription">
+    <div class="dialog-top"><div><span class="delete-mark"><svg class="ico"><use href="#i-trash"></use></svg></span><h2 id="bulkDeleteHeading">Xóa hàng loạt?</h2><p id="bulkDeleteDescription">Nhiệm vụ và dữ liệu liên quan trong Hub sẽ bị xóa vĩnh viễn. Tin đã gửi trên Discord không bị xóa.</p></div></div>
+    <div class="delete-body"><strong id="bulkDeleteSummary"></strong><div id="bulkPhraseField" hidden><label for="bulkDeletePhrase">Nhập XÓA TẤT CẢ để xác nhận</label><input id="bulkDeletePhrase" type="text" autocomplete="off" spellcheck="false" placeholder="XÓA TẤT CẢ"></div><p class="helper-text" id="bulkDeleteHint"></p><p id="bulkDeleteError" class="form-error" role="alert"></p><div class="dialog-footer"><button type="button" id="bulkDeleteBack" class="btn btn-secondary" autofocus>Quay lại</button><button type="button" id="bulkDeleteConfirm" class="btn btn-danger" disabled><svg class="ico"><use href="#i-trash"></use></svg> Xóa vĩnh viễn</button></div></div>
   </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>

@@ -1,4 +1,4 @@
-# Muse AI Hub v1.3.2
+# Muse AI Hub v1.3.3
 
 Hub độc lập dành cho 3 tài khoản Muse AI, hỗ trợ một bot dùng chung hoặc ba bot Discord riêng. Cả ba bot chạy trong **một chương trình, một Bridge và một cơ sở dữ liệu** trên PC hoặc VPS; không cần ba VPS. Không phụ thuộc RAPTOR, Gemini API hay Muse2API. Bridge dùng Node.js, HTTP REST và SQLite (WAL). Mỗi Muse giữ key riêng và chủ động kết nối từ VM ra Bridge.
 
@@ -124,7 +124,9 @@ Các lệnh cũ `@muse-01`, `@muse-02`, `@muse-03` và `@AI_01`, `@AI_02`, `@AI_
 
 **Từ v1.0.6:** Giao diện Discord (tin nhắn kết quả, webhook, `!status`, `!show`, thông báo và phần dự phòng khi thiếu quyền) và đầu ra `npm run ctl` / `npm run demo` chỉ hiển thị ba tên tiếng Việt. Cả nội dung do Muse tự viết như `AI Lập Trình (muse-02)` cũng được làm sạch thành `AI Lập Trình` khi gửi ra Discord. Nội dung gốc lưu trong SQLite và dữ liệu giao thức REST/connector vẫn giữ nguyên để không làm hỏng API, hàng đợi hoặc nhiệm vụ cũ. Bản vá không thể sửa các tin nhắn đã gửi lên Discord trước khi nâng cấp. Nếu Muse trả mã định danh trong đoạn mã kỹ thuật, phần hiển thị trên Discord cũng sẽ đổi thành tên AI; hãy xem bản gốc qua API nếu cần giữ nguyên mã.
 
-## 4. Dashboard web (v1.3.2)
+## 4. Dashboard web (v1.3.3)
+
+**Xóa hàng loạt:** chọn các hội thoại đã kết thúc/hủy bằng checkbox ở Danh sách hoặc Kanban, hoặc chọn toàn bộ mục đủ điều kiện đang hiển thị (tối đa 300 mỗi lần), rồi nhấn Xóa đã chọn. Xóa tất cả bao gồm toàn bộ dữ liệu nhiệm vụ, kể cả ngoài bộ lọc và phân trang; xem tổng số và nhập `XÓA TẤT CẢ` để xác nhận. Nếu còn hội thoại đang hoạt động thì không cho xóa tất cả; cần hoàn tất hoặc hủy trước. Nếu dữ liệu thay đổi từ lúc xem xác nhận, mở lại hộp thoại. Không xóa tín hiệu kết nối AI, các bản sao lưu, hay tin đã gửi Discord.
 
 **Xóa nhiệm vụ:** nút thùng rác tại danh sách, Kanban, lịch sử hoặc nút Xóa nhiệm vụ trong chi tiết. Hủy việc đang chờ/đang xử lý trước khi xóa. Xác nhận xóa vĩnh viễn hội thoại, nhiệm vụ con, thông điệp và ghi chú trong SQLite; không xóa tin đã gửi Discord hoặc các bản sao lưu. Source ID được giữ riêng để chặn sự kiện tạo việc trùng lặp.
 

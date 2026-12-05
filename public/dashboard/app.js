@@ -16,7 +16,7 @@ const templates={
  collaboration:{target:'all',title:'Hợp tác nhóm AI',text:'AI Quản Lý lập kế hoạch, AI Lập Trình triển khai và AI Kiểm Duyệt kiểm thử. Hãy phối hợp và báo cáo kết quả rõ ràng.'}
 };
 const state={csrf:'',page:'overview',theme:'light',view:'list',overview:null,agents:[],activity:[],diagnostics:null,
- rows:{tasks:[],history:[]},totals:{tasks:0,history:0},requests:{tasks:0,history:0},
+ rows:{tasks:[],history:[]},totals:{tasks:0,history:0},requests:{tasks:0,history:0},selectedTasks:new Set(),
  filters:{search:'',status:'all',agent:'all',priority:'all',pinned:'all',sort:'recent'},
  detail:null,detailTab:'messages',timer:null,refreshing:false,mutating:false};
 const dateFmt=new Intl.DateTimeFormat('vi-VN',{dateStyle:'short',timeStyle:'short'});
@@ -37,18 +37,18 @@ let toastTimer;
 function toast(message,err=false){$('toast').textContent=String(message);$('toast').className='toast visible'+(err?' error':'');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').className='toast',4600);}
 function theme(value){state.theme=value==='dark'?'dark':'light';document.documentElement.dataset.theme=state.theme;$('themeButton').querySelector('use').setAttribute('href','#i-'+(state.theme==='dark'?'sun':'moon'));$('themeButton').title=state.theme==='dark'?'Bật giao diện sáng':'Bật giao diện tối';try{localStorage.setItem('muse-hub-theme',state.theme);}catch{}}
 try{theme(localStorage.getItem('muse-hub-theme')||'light');}catch{theme('light');}
-function logoutView(){document.querySelectorAll('dialog[open]').forEach(d=>d.close());state.csrf='';$('shell').hidden=true;$('loginScreen').hidden=false;$('password').value='';if(state.timer)clearInterval(state.timer);state.timer=null;}
+function logoutView(){state.selectedTasks.clear();document.querySelectorAll('dialog[open]').forEach(d=>d.close());state.csrf='';$('shell').hidden=true;$('loginScreen').hidden=false;$('password').value='';if(state.timer)clearInterval(state.timer);state.timer=null;}
 function loginView(){$('shell').hidden=false;$('loginScreen').hidden=true;if(!state.timer)state.timer=setInterval(()=>refresh().catch(e=>toast(e.message,true)),12000);}
 async function api(path,{method='GET',data,login=false}={}){const headers={Accept:'application/json'};if(method!=='GET'){headers['Content-Type']='application/json';if(!login)headers['X-CSRF-Token']=state.csrf;}let response;try{response=await fetch('/dashboard/api'+path,{method,headers,credentials:'same-origin',...(data===undefined?{}:{body:JSON.stringify(data)})});}catch{throw Error('Không kết nối được với Bridge. Hãy thử lại.');}let result;try{result=await response.json();}catch{throw Error('Dữ liệu Hub trả về không hợp lệ.');}if(!response.ok){if(response.status===401&&!login)logoutView();throw Error(result.error||'Yêu cầu thất bại ('+response.status+')');}return result;}
 async function exportCsv(scope='all'){try{const filters=scope==='history'?{scope:'history'}:scope==='filtered'?state.filters:{};const res=await fetch('/dashboard/api/export/conversations.csv'+query(filters),{credentials:'same-origin'});if(!res.ok){if(res.status===401)logoutView();throw Error('Không thể xuất CSV ('+res.status+')');}const url=URL.createObjectURL(await res.blob()),a=el('a');a.href=url;a.download='muse-hub-'+new Date().toISOString().slice(0,10)+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);toast('Đã xuất báo cáo CSV.');}catch(e){toast(e.message,true);}}
 function agentNames(value){return String(value||'').split(',').map(x=>x.trim()).filter(Boolean);}
-function makeRow(row){const tr=el('tr'),c1=el('td');const title=el('span',titleOf(row),'task-name');if(row.pinned)title.prepend(el('span','◆','pin-mini'));c1.append(title);if(row.title)c1.append(el('span',shorten(row.preview,80),'task-preview'));
+function makeRow(row,selectable=false){const tr=el('tr'),c1=el('td');const title=el('span',titleOf(row),'task-name');if(row.pinned)title.prepend(el('span','◆','pin-mini'));c1.append(title);if(row.title)c1.append(el('span',shorten(row.preview,80),'task-preview'));
  const c2=el('td'),names=agentNames(row.agents);c2.append(el('span',names[0]||'—','task-agent'));if(names.length>1)c2.append(el('span','+'+(names.length-1)+' AI khác','task-agent-more'));
  const c3=node(el('td'),badge(row.status)),c4=node(el('td'),prio(row.priority)),c5=el('td',date(row.created),'muted');
- const c6=el('td'),view=el('button',undefined,'row-action');view.type='button';view.title='Xem chi tiết';view.setAttribute('aria-label','Xem chi tiết '+titleOf(row));view.append(icon('chevron'));view.addEventListener('click',()=>openDetail(row.id));const controls=el('div',undefined,'row-controls');controls.append(view,deleteControl(row));c6.append(controls);tr.append(c1,c2,c3,c4,c5,c6);return tr;}
-function table(id,rows){const body=$(id);body.replaceChildren();if(!rows.length){const td=el('td',undefined,'empty-state');td.colSpan=6;td.append(icon('list'),el('div','Chưa có nhiệm vụ phù hợp.'));body.append(node(el('tr'),td));return;}rows.forEach(r=>body.append(makeRow(r)));}
-function kanban(){const root=$('kanbanBoard');root.replaceChildren();for(const status of ['pending','processing','completed','failed','cancelled']){const rows=state.rows.tasks.filter(x=>x.status===status),col=el('section',undefined,'kanban-column'),head=el('div',undefined,'kanban-column-head');head.append(el('strong',statuses[status]),el('small',rows.length));col.append(head);if(!rows.length)col.append(el('div','Chưa có nhiệm vụ','kanban-empty'));for(const r of rows){const card=el('button',undefined,'kanban-task');card.type='button';card.append(prio(r.priority),el('strong',titleOf(r)),el('small',shorten(r.agents||'Không rõ AI',44)),el('small',date(r.created)));if(r.pinned)card.append(el('small','◆ Đã ghim'));card.addEventListener('click',()=>openDetail(r.id));const wrap=el('div',undefined,'kanban-entry');wrap.append(card,deleteControl(r));col.append(wrap);}root.append(col);}}
-function renderRows(){table('recentRows',state.rows.tasks.slice(0,6));table('taskRows',state.rows.tasks);table('historyRows',state.rows.history);$('taskTotal').textContent='Đang hiển thị '+state.rows.tasks.length+' / '+state.totals.tasks+' hội thoại';$('listSummary').textContent=state.rows.tasks.length+' / '+state.totals.tasks+' hội thoại';$('historyCount').textContent=state.rows.history.length+' / '+state.totals.history+' hội thoại';$('loadMore').hidden=state.rows.tasks.length>=state.totals.tasks;$('historyLoadMore').hidden=state.rows.history.length>=state.totals.history;if(state.view==='board')kanban();}
+ const c6=el('td'),view=el('button',undefined,'row-action');view.type='button';view.title='Xem chi tiết';view.setAttribute('aria-label','Xem chi tiết '+titleOf(row));view.append(icon('chevron'));view.addEventListener('click',()=>openDetail(row.id));const controls=el('div',undefined,'row-controls');controls.append(view,deleteControl(row));c6.append(controls);if(selectable)tr.append(node(el('td',undefined,'selection-cell'),taskCheckbox(row)));tr.append(c1,c2,c3,c4,c5,c6);return tr;}
+function table(id,rows){const body=$(id);body.replaceChildren();if(!rows.length){const td=el('td',undefined,'empty-state');td.colSpan=id==='taskRows'?7:6;td.append(icon('list'),el('div','Chưa có nhiệm vụ phù hợp.'));body.append(node(el('tr'),td));return;}rows.forEach(r=>body.append(makeRow(r,id==='taskRows')));}
+function kanban(){const root=$('kanbanBoard');root.replaceChildren();for(const status of ['pending','processing','completed','failed','cancelled']){const rows=state.rows.tasks.filter(x=>x.status===status),col=el('section',undefined,'kanban-column'),head=el('div',undefined,'kanban-column-head');head.append(el('strong',statuses[status]),el('small',rows.length));col.append(head);if(!rows.length)col.append(el('div','Chưa có nhiệm vụ','kanban-empty'));for(const r of rows){const card=el('button',undefined,'kanban-task');card.type='button';card.append(prio(r.priority),el('strong',titleOf(r)),el('small',shorten(r.agents||'Không rõ AI',44)),el('small',date(r.created)));if(r.pinned)card.append(el('small','◆ Đã ghim'));card.addEventListener('click',()=>openDetail(r.id));const wrap=el('div',undefined,'kanban-entry');wrap.classList.add('selectable-kanban');wrap.append(card,taskCheckbox(r),deleteControl(r));col.append(wrap);}root.append(col);}}
+function renderRows(){pruneTaskSelection();table('recentRows',state.rows.tasks.slice(0,6));table('taskRows',state.rows.tasks);table('historyRows',state.rows.history);$('taskTotal').textContent='Đang hiển thị '+state.rows.tasks.length+' / '+state.totals.tasks+' hội thoại';$('listSummary').textContent=state.rows.tasks.length+' / '+state.totals.tasks+' hội thoại';$('historyCount').textContent=state.rows.history.length+' / '+state.totals.history+' hội thoại';$('loadMore').hidden=state.rows.tasks.length>=state.totals.tasks;$('historyLoadMore').hidden=state.rows.history.length>=state.totals.history;if(state.view==='board')kanban();syncBulkControls();}
 function listQuery(scope,limit,offset){return {...(scope==='history'?{scope:'history'}:state.filters),limit,offset};}
 async function loadRows(scope,{reset=false,preserve=false}={}){const previous=state.rows[scope],seq=++state.requests[scope],limit=reset?Math.min(100,Math.max(30,preserve?previous.length:30)):30,offset=reset?0:previous.length;const data=await api('/conversations'+query(listQuery(scope,limit,offset)));if(state.requests[scope]!==seq)return;if(reset){if(preserve&&previous.length>limit){const ids=new Set(data.items.map(x=>x.id));state.rows[scope]=data.items.concat(previous.filter(x=>!ids.has(x.id)));}else state.rows[scope]=data.items;}else{const ids=new Set(previous.map(x=>x.id));state.rows[scope]=previous.concat(data.items.filter(x=>!ids.has(x.id)));}state.totals[scope]=data.total;renderRows();}
 function setView(value){state.view=value==='board'?'board':'list';$('listContent').hidden=state.view!=='list';$('kanbanContent').hidden=state.view!=='board';for(const name of ['list','board']){const b=$(name+'View'),active=name===state.view;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));}if(state.view==='board')kanban();try{localStorage.setItem('muse-hub-task-view',state.view);}catch{}}
@@ -75,9 +75,108 @@ function setDetailTab(page){if(!Object.hasOwn(tabs,page))return;state.detailTab=
 function taskState(d){return d.state==='cancelled'?'cancelled':d.tasks.some(t=>t.state==='processing')?'processing':d.tasks.some(t=>t.state==='pending')?'pending':d.tasks.some(t=>t.state==='failed')?'failed':'completed';}
 async function openDetail(id,keepTab=false){try{const d=await api('/conversations/'+encodeURIComponent(id));state.detail=d;$('detailId').textContent=d.id;$('detailHeading').textContent=shorten(d.meta?.title||d.messages[0]?.text||'Chi tiết hội thoại',70);$('detailStatus').className='pill '+taskState(d);$('detailStatus').textContent=statuses[taskState(d)];$('detailTitleInput').value=d.meta?.title||'';$('detailNoteInput').value=d.meta?.note||'';$('detailPriorityInput').value=d.meta?.priority||'normal';const pin=$('pinButton');pin.setAttribute('aria-pressed',String(Boolean(d.meta?.pinned)));pin.replaceChildren(icon('pin'),document.createTextNode(d.meta?.pinned?' Bỏ ghim':' Ghim'));$('cancelConversation').hidden=d.state!=='active';$('deleteConversation').hidden=d.state==='active';$('replyForm').hidden=d.state==='cancelled';$('detailMessages').replaceChildren();for(const m of d.messages){const av=el('div',undefined,'message-avatar'),heading=el('div',undefined,'message-head'),content=el('div',undefined,'message-content');av.append(icon(agentInfo[m.sender]?.icon||(m.sender==='Chủ sở hữu'?'users':'message')));heading.append(el('strong',m.sender),el('time',date(m.created)));content.append(heading,el('div',m.text,'message-body'));$('detailMessages').append(node(el('article',undefined,'message-item'),av,content));}$('detailTasks').replaceChildren();for(const t of d.tasks){const head=el('div',undefined,'task-step-head'),entry=el('div',undefined,'task-step');head.append(el('strong',t.agent),badge(t.state));entry.append(head,el('small','Số lần nhận: '+t.attempts));if(t.state==='failed')entry.append(btn('Chuẩn bị giao lại',()=>{$('replyTarget').value=t.agent;$('replyText').value=d.messages[0]?.text||'Hãy thực hiện lại nhiệm vụ và giải thích lỗi trước đó.';setDetailTab('messages');$('replyText').focus();},'link-btn','refresh'));$('detailTasks').append(entry);}setDetailTab(keepTab?state.detailTab:'messages');if(!$('detailDialog').open)$('detailDialog').showModal();}catch(e){toast(e.message,true);}}
 async function mutate(action){if(state.mutating)throw Error('Một thao tác khác đang thực hiện.');state.mutating=true;try{const result=await action();try{await overview();await loadRows('tasks',{reset:true,preserve:true});if(state.page==='history')await loadRows('history',{reset:true,preserve:true});}catch(e){toast('Đã lưu thay đổi nhưng chưa tải lại: '+e.message,true);}return result;}finally{state.mutating=false;}}
-function applyFilters(){state.filters={search:$('taskSearch').value.trim(),status:$('taskFilter').value,agent:$('agentFilter').value,priority:$('priorityFilter').value,sort:$('sortFilter').value,pinned:$('pinnedFilter').getAttribute('aria-pressed')==='true'?'true':'all'};state.rows.tasks=[];state.totals.tasks=0;renderRows();loadRows('tasks',{reset:true}).catch(e=>toast(e.message,true));}
+function applyFilters(){state.selectedTasks.clear();state.filters={search:$('taskSearch').value.trim(),status:$('taskFilter').value,agent:$('agentFilter').value,priority:$('priorityFilter').value,sort:$('sortFilter').value,pinned:$('pinnedFilter').getAttribute('aria-pressed')==='true'?'true':'all'};state.rows.tasks=[];state.totals.tasks=0;renderRows();loadRows('tasks',{reset:true}).catch(e=>toast(e.message,true));}
 function clearFilters(){$('taskSearch').value='';$('taskFilter').value='all';$('agentFilter').value='all';$('priorityFilter').value='all';$('sortFilter').value='recent';$('pinnedFilter').setAttribute('aria-pressed','false');applyFilters();}
-let pendingDelete=null;
+let pendingDelete=null,bulkRequest=null;
+const BULK_LIMIT=300;
+function selectableRows(){return state.rows.tasks.filter(row=>!isActive(row));}
+function pruneTaskSelection(){
+  const eligible=new Set(selectableRows().map(r=>r.id));
+  for(const id of state.selectedTasks)if(!eligible.has(id))state.selectedTasks.delete(id);
+}
+function taskCheckbox(row){
+  const input=el('input',undefined,'bulk-check bulk-task-check');
+  input.type='checkbox';input.dataset.taskId=row.id;input.checked=state.selectedTasks.has(row.id);
+  input.disabled=isActive(row);input.setAttribute('aria-label',(input.disabled?'Hủy trước khi chọn: ':'Chọn nhiệm vụ: ')+titleOf(row));
+  input.addEventListener('change',()=>{
+    if(input.checked&&state.selectedTasks.size>=BULK_LIMIT&&!state.selectedTasks.has(row.id)){input.checked=false;toast('Mỗi lần chỉ chọn tối đa '+BULK_LIMIT+' nhiệm vụ.',true);return;}
+    if(input.checked&&!isActive(row))state.selectedTasks.add(row.id);else state.selectedTasks.delete(row.id);
+    syncBulkControls();
+  });
+  return input;
+}
+function syncBulkControls(){
+  const eligible=selectableRows(),count=state.selectedTasks.size,select=$('selectLoadedTasks');
+  select.disabled=eligible.length===0;
+  select.checked=eligible.length>0&&eligible.every(r=>state.selectedTasks.has(r.id));
+  select.indeterminate=count>0&&!select.checked;
+  $('bulkSelectedCount').textContent='Đã chọn '+count;
+  $('deleteSelectedTasks').disabled=count===0;
+  $('clearTaskSelection').disabled=count===0;
+  document.querySelectorAll('.bulk-task-check').forEach(input=>{input.checked=state.selectedTasks.has(input.dataset.taskId);});
+}
+$('selectLoadedTasks').addEventListener('change',()=>{
+  if($('selectLoadedTasks').checked){
+    for(const row of selectableRows()){if(state.selectedTasks.size>=BULK_LIMIT)break;state.selectedTasks.add(row.id);}
+    if(selectableRows().length>BULK_LIMIT)toast('Đã chọn tối đa '+BULK_LIMIT+' nhiệm vụ.');
+  }else state.selectedTasks.clear();
+  syncBulkControls();
+});
+$('clearTaskSelection').addEventListener('click',()=>{state.selectedTasks.clear();syncBulkControls();});
+function syncBulkConfirm(){
+  $('bulkDeleteConfirm').disabled=!bulkRequest||state.mutating||bulkRequest.loading||bulkRequest.blocked||
+    (bulkRequest.mode==='all'&&$('bulkDeletePhrase').value.trim()!=='XÓA TẤT CẢ');
+}
+async function openBulkDelete(mode){
+  if(state.mutating||$('bulkDeleteDialog').open||$('deleteDialog').open)return;
+  pruneTaskSelection();syncBulkControls();
+  const ids=[...state.selectedTasks];
+  if(mode==='selected'&&!ids.length)return;
+  const request={mode,ids,loading:mode==='all',blocked:false};
+  bulkRequest=request;
+  $('bulkDeleteHeading').textContent=mode==='all'?'Xóa tất cả nhiệm vụ?':'Xóa các nhiệm vụ đã chọn?';
+  $('bulkDeletePhrase').value='';$('bulkPhraseField').hidden=mode!=='all';
+  $('bulkDeleteError').textContent='';
+  $('bulkDeleteSummary').textContent=mode==='all'?'Đang kiểm tra toàn bộ dữ liệu…':ids.length+' nhiệm vụ đã chọn';
+  $('bulkDeleteHint').textContent=mode==='all'?'Bao gồm mọi trang, bộ lọc và lịch sử.':'Chỉ xóa những mục đã chọn; các mục khác được giữ lại.';
+  $('bulkDeleteDialog').showModal();$('bulkDeleteBack').focus();syncBulkConfirm();
+  if(mode==='all'){
+    try{
+      const preview=await api('/conversations/delete-preview');
+      if(bulkRequest!==request||!$('bulkDeleteDialog').open)return;
+      request.loading=false;request.snapshot=preview.snapshot;
+      request.blocked=preview.total===0||preview.active>0;
+      $('bulkDeleteSummary').textContent=preview.total+' nhiệm vụ trong toàn bộ Hub · '+preview.active+' đang hoạt động';
+      $('bulkDeleteHint').textContent=preview.active>0?'Hãy hoàn tất hoặc hủy '+preview.active+' nhiệm vụ đang chờ/đang xử lý trước khi xóa tất cả.':preview.total===0?'Không có nhiệm vụ nào để xóa.':'Thao tác này không thể hoàn tác và không bị giới hạn bởi bộ lọc.';
+    }catch(e){
+      if(bulkRequest!==request)return;
+      request.loading=false;request.blocked=true;$('bulkDeleteError').textContent=e.message;
+    }
+    syncBulkConfirm();
+  }
+}
+$('deleteSelectedTasks').addEventListener('click',()=>openBulkDelete('selected'));
+$('deleteAllTasks').addEventListener('click',()=>openBulkDelete('all'));
+$('bulkDeletePhrase').addEventListener('input',syncBulkConfirm);
+$('bulkDeleteBack').addEventListener('click',()=>$('bulkDeleteDialog').close());
+$('bulkDeleteDialog').addEventListener('cancel',e=>{if(state.mutating)e.preventDefault();});
+$('bulkDeleteDialog').addEventListener('close',()=>{if(!$('bulkDeleteDialog').open)bulkRequest=null;});
+$('bulkDeleteConfirm').addEventListener('click',async()=>{
+  const request=bulkRequest;if(!request||state.mutating||$('bulkDeleteConfirm').disabled)return;
+  state.mutating=true;syncBulkConfirm();$('bulkDeleteBack').disabled=true;
+  $('bulkDeleteError').textContent='';
+  try{
+    const data=request.mode==='all'?{mode:'all',snapshot:request.snapshot,confirmation:$('bulkDeletePhrase').value.trim()}:{mode:'selected',ids:request.ids};
+    const result=await api('/conversations/bulk-delete',{method:'POST',data});
+    const removed=new Set(request.ids),all=request.mode==='all';
+    overviewSequence++;
+    for(const scope of ['tasks','history']){
+      state.requests[scope]++;
+      const previous=state.rows[scope];
+      state.rows[scope]=all?[]:previous.filter(row=>!removed.has(row.id));
+      state.totals[scope]=all?0:Math.max(0,state.totals[scope]-(previous.length-state.rows[scope].length));
+    }
+    state.selectedTasks.clear();
+    state.activity=all?[]:state.activity.filter(item=>!removed.has(item.conversationId));
+    renderRows();renderActivity();$('bulkDeleteDialog').close();
+    if(state.detail&&(all||removed.has(state.detail.id))){state.detail=null;if($('detailDialog').open)$('detailDialog').close();}
+    toast('Đã xóa '+result.deletedCount+' nhiệm vụ.');
+    try{await Promise.all([overview(),loadRows('tasks',{reset:true,preserve:true}),loadRows('history',{reset:true,preserve:true})]);}
+    catch(e){toast('Đã xóa nhưng chưa tải lại được dữ liệu: '+e.message,true);}
+  }catch(e){$('bulkDeleteError').textContent=e.message;request.blocked=true;}
+  finally{state.mutating=false;$('bulkDeleteBack').disabled=false;syncBulkConfirm();}
+});
+
 function isActive(row){return row.state==='active'||row.status==='pending'||row.status==='processing';}
 function deleteControl(row){
   const b=el('button',undefined,'row-action delete-action');b.type='button';
