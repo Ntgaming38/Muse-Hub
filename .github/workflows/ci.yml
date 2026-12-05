@@ -33,6 +33,9 @@ jobs:
             xargs -0 -n1 node --check
       - name: All automated tests
         run: npm test
+      - name: Connector and recovery hook tests (Python)
+        if: matrix.node == '24'
+        run: npm run test:connector
       - name: Test full agent handoff demonstration
         run: npm run demo
       - name: Test live HTTP server, dashboard and persistence

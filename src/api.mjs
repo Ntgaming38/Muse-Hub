@@ -31,6 +31,7 @@ export function createApi(store,keys,{dashboardPassword='',dashboardSecureCookie
         else throw new HttpError(404,'Không tìm thấy đường dẫn API dành cho chủ sở hữu');
       } else {
         if(method==='GET'&&path==='/v1/agent/peek')data=store.peek(who);
+        else if(method==='GET'&&path==='/v1/agent/heartbeat')data=store.heartbeat(who);
         else if(method==='POST'&&path==='/v1/agent/claim')data=store.claim(who);
         else if(method==='POST'&&/^\/v1\/agent\/tasks\/[^/]+\/complete$/.test(path))data=store.complete(who,path.split('/').at(-2),await body(req));
         else if(method==='POST'&&/^\/v1\/agent\/tasks\/[^/]+\/renew$/.test(path))data=store.renew(who,path.split('/').at(-2),(await body(req)).leaseToken);

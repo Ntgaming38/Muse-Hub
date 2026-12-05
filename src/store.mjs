@@ -87,6 +87,17 @@ export class Store {
     }
   }
   peek(agent) { return this.tx(()=>{this.touch(agent);this.recover();const pending=this.one("SELECT COUNT(*) AS n FROM tasks WHERE agent=? AND state='pending'",agent).n;return {pending,ready:pending>0&&!this.one("SELECT id FROM tasks WHERE agent=? AND state='processing'",agent)};}); }
+  // Versioned, authenticated heartbeat. No claim or lease renewal occurs here.
+  heartbeat(agent) {
+    return this.tx(()=>{
+      this.touch(agent);this.recover();
+      const pending=this.one("SELECT COUNT(*) AS n FROM tasks WHERE agent=? AND state='pending'",agent).n;
+      const next=this.one("SELECT id FROM tasks WHERE agent=? AND state='pending' ORDER BY created,rowid LIMIT 1",agent);
+      const current=this.one("SELECT id,lease_until FROM tasks WHERE agent=? AND state='processing'",agent);
+      return {agent,pending,ready:pending>0&&!current,nextTaskId:next?.id??null,
+        processing:Boolean(current),activeTaskId:current?.id??null,leaseUntil:current?.lease_until??null,serverTime:this.clock()};
+    });
+  }
   claim(agent) { return this.tx(()=>{
     this.touch(agent); this.recover();
     if(this.one("SELECT id FROM tasks WHERE agent=? AND state='processing'",agent)) return {task:null};

@@ -1,4 +1,4 @@
-# Triển khai Muse AI Hub v1.4.0 trên Botkeep.cloud
+# Triển khai Muse AI Hub v1.4.1 trên Botkeep.cloud
 
 Muse AI Hub là **một ứng dụng Node.js**: cùng tiến trình chạy bot Discord, REST Bridge cho ba Muse và dashboard quản trị. Không cần thêm proxy/VPS riêng nếu Botkeep cấp HTTPS domain cho ứng dụng.
 

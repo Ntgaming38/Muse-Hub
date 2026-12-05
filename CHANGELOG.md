@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.1 — 2026-12-05
+- Chuẩn hóa connector: thêm heartbeat có danh tính xác thực, health, tải tệp theo lease, tùy chọn MUSE_EXPECTED_AGENT kiểm tra danh tính trước thao tác; giữ tương thích peek/claim/complete/renew.
+- Hỗ trợ helper Secure Vault cục bộ qua MUSE_CONNECTOR_HELPER, không yêu cầu xuất key ra env/file; không theo redirect HTTP trong transport trực tiếp, không tự thử lại thao tác mutation hay in bí mật.
+- Thêm muse_hook.py dùng chung ba Muse: heartbeat khi rảnh, wake retry 90 giây nếu vẫn ready, nhận biết đầu hàng đợi thay đổi và nối lại, backoff giới hạn 30/60/120 giây, khóa chống tick trùng và state không chứa bí mật.
+- Hook chỉ phát quyết định wake hoặc gọi adapter chính thức do chủ sở hữu cấu hình; không claim/renew/complete thay AI. Cần tích hợp và kiểm thử riêng trên ba VM Muse.
+- Bổ sung kiểm thử Node và Python về mất kết nối, wake mất, sai danh tính, lease hết hạn, tranh chấp lock, helper và TLS/redirect. Không đổi schema SQLite, key hay triển khai Botkeep.
+
+
 ## 1.4.0 — 2026-12-05
 - Thêm Không gian AI: chat, dự án, quy trình tuần tự, lịch, phê duyệt, tài liệu/tệp, thông báo, thùng rác, sao lưu và hiệu suất.
 - Migration SQLite bổ sung bảng workspace, giữ dữ liệu, API key và protocol nhận việc cũ. Quy trình chống giao trùng; lịch bền vững; phê duyệt trước khi dispatch.

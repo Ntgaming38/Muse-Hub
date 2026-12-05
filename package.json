@@ -1,6 +1,6 @@
 {
   "name": "muse-ai-hub",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -15,7 +15,8 @@
     "demo": "node scripts/demo.mjs",
     "ctl": "node --env-file-if-exists=.env scripts/ctl.mjs",
     "smoke": "node scripts/smoke.mjs",
-    "test:ui": "node scripts/check-ui.mjs"
+    "test:ui": "node scripts/check-ui.mjs",
+    "test:connector": "python3 -m unittest discover -s connector -p test_*.py"
   },
   "dependencies": {
     "discord.js": "^14.18.0"
