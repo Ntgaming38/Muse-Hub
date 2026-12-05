@@ -1,4 +1,4 @@
-# Cài connector cho ba Muse — Muse AI Hub v1.4.1
+# Cài connector cho ba Muse — Muse AI Hub v1.4.2
 
 **Cập nhật v1.4.1:** dùng [RECOVERY.md](RECOVERY.md) để cài hook mới thay thế logic wake theo số pending. Nếu đã dùng Secure Vault, giữ nguyên connection và helper, không tạo agent.json chứa key hoặc xuất key ra môi trường. Các hướng dẫn env/file bên dưới chỉ dành cho môi trường không có Vault.
 

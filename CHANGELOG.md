@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.2 — 2026-12-05
+- Sửa lỗi test connector trên Windows/Python 3.14: urllib khởi tạo SSL không cần thiết khi gọi HTTP loopback; chỉ tạo HTTP handler cho địa chỉ local đã xác thực cấu hình. Remote HTTPS vẫn xác minh chứng chỉ và hostname, giữ proxy và chặn redirect; không fallback sang HTTP.
+- Test connector chỉ cô lập biến cấu hình Muse, giữ biến hệ thống Windows/OpenSSL. Thêm hồi quy mô phỏng SSL init lỗi, kiểm tra HTTPS fail closed và xác minh TLS. Thêm CI riêng Windows Python 3.14.
+- Không đổi schema, API key, hook recovery, lịch hoặc dữ liệu. Cần kiểm tra lại trên Windows thực tế; lỗi SSL khi gọi HTTPS thật vẫn cần chẩn đoán môi trường Python.
+
+
 ## 1.4.1 — 2026-12-05
 - Chuẩn hóa connector: thêm heartbeat có danh tính xác thực, health, tải tệp theo lease, tùy chọn MUSE_EXPECTED_AGENT kiểm tra danh tính trước thao tác; giữ tương thích peek/claim/complete/renew.
 - Hỗ trợ helper Secure Vault cục bộ qua MUSE_CONNECTOR_HELPER, không yêu cầu xuất key ra env/file; không theo redirect HTTP trong transport trực tiếp, không tự thử lại thao tác mutation hay in bí mật.

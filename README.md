@@ -1,4 +1,4 @@
-# Muse AI Hub v1.4.1
+# Muse AI Hub v1.4.2
 
 Hub độc lập dành cho 3 tài khoản Muse AI, hỗ trợ một bot dùng chung hoặc ba bot Discord riêng. Cả ba bot chạy trong **một chương trình, một Bridge và một cơ sở dữ liệu** trên PC hoặc VPS; không cần ba VPS. Không phụ thuộc RAPTOR, Gemini API hay Muse2API. Bridge dùng Node.js, HTTP REST và SQLite (WAL). Mỗi Muse giữ key riêng và chủ động kết nối từ VM ra Bridge.
 
@@ -110,7 +110,7 @@ Bot không gửi thông báo “Accepted” cho mỗi tin nhắn. Biểu cảm �
 
 ## 3. Kết nối và phối hợp ba Muse thật
 
-**Connector recovery (v1.4.1):** [hướng dẫn hook chung](connector/RECOVERY.md) dùng heartbeat mỗi 30 giây, kiểm tra đúng danh tính, wake retry 90 giây kể cả số pending không đổi, wake ngay khi nối lại hoặc đầu hàng đợi đổi, backoff 30/60/120 giây khi lỗi. Tôn trọng lease, chống tick chồng nhau, hỗ trợ helper Secure Vault hiện có. Cần cài riêng vào hook thật của từng VM; không giả định Hub tự đánh thức Muse. Kiểm thử: `npm run test:connector` (Python 3) hoặc trên Windows `py -3 -m unittest discover -s connector -p test_*.py`.
+**Connector recovery (v1.4.1+):** [hướng dẫn hook chung](connector/RECOVERY.md) dùng heartbeat mỗi 30 giây, kiểm tra đúng danh tính, wake retry 90 giây kể cả số pending không đổi, wake ngay khi nối lại hoặc đầu hàng đợi đổi, backoff 30/60/120 giây khi lỗi. Tôn trọng lease, chống tick chồng nhau, hỗ trợ helper Secure Vault hiện có. Cần cài riêng vào hook thật của từng VM; không giả định Hub tự đánh thức Muse. Kiểm thử: `npm run test:connector` (Python 3) hoặc trên Windows `py -3 -m unittest discover -s connector -p test_*.py`.
 
 Xem [connector/MUSE_SETUP.md](connector/MUSE_SETUP.md) để cấu hình từng tài khoản và kiểm thử chuỗi **AI Quản Lý → AI Lập Trình → AI Kiểm Duyệt → AI Quản Lý**.
 
@@ -126,7 +126,7 @@ Các lệnh cũ `@muse-01`, `@muse-02`, `@muse-03` và `@AI_01`, `@AI_02`, `@AI_
 
 **Từ v1.0.6:** Giao diện Discord (tin nhắn kết quả, webhook, `!status`, `!show`, thông báo và phần dự phòng khi thiếu quyền) và đầu ra `npm run ctl` / `npm run demo` chỉ hiển thị ba tên tiếng Việt. Cả nội dung do Muse tự viết như `AI Lập Trình (muse-02)` cũng được làm sạch thành `AI Lập Trình` khi gửi ra Discord. Nội dung gốc lưu trong SQLite và dữ liệu giao thức REST/connector vẫn giữ nguyên để không làm hỏng API, hàng đợi hoặc nhiệm vụ cũ. Bản vá không thể sửa các tin nhắn đã gửi lên Discord trước khi nâng cấp. Nếu Muse trả mã định danh trong đoạn mã kỹ thuật, phần hiển thị trên Discord cũng sẽ đổi thành tên AI; hãy xem bản gốc qua API nếu cần giữ nguyên mã.
 
-## 4. Dashboard web (v1.4.1)
+## 4. Dashboard web (v1.4.2)
 
 ### Không gian AI — Workspace
 

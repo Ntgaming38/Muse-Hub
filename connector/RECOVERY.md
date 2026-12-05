@@ -1,4 +1,4 @@
-# Connector và hook tự phục hồi (v1.4.1)
+# Connector và hook tự phục hồi (v1.4.2)
 
 ## 1. Phạm vi
 
@@ -10,7 +10,7 @@ Hub không có quyền điều khiển VM Muse hoặc API wake riêng của nề
 | AI Lập Trình | muse-02 | AI_LAP_TRINH_KEY |
 | AI Kiểm Duyệt | muse-03 | AI_KIEM_DUYET_KEY |
 
-Nâng Hub lên 1.4.1 trước (heartbeat là endpoint mới). Trên từng VM tải hai file **muse_connector.py** và **muse_hook.py** từ cùng commit GitHub. Giữ bản sao hook/helper cũ để rollback. Dùng Python 3, không cần pip dependency. Không chạy hook từ PC Windows thay cho VM Muse.
+Nâng Hub lên 1.4.2 trước (heartbeat có từ v1.4.1; v1.4.2 sửa transport HTTP loopback trên Windows/Python 3.14). Trên từng VM tải hai file **muse_connector.py** và **muse_hook.py** từ cùng commit GitHub. Giữ bản sao hook/helper cũ để rollback. Dùng Python 3, không cần pip dependency. Không chạy hook từ PC Windows thay cho VM Muse.
 
 ## 2. Secure Vault / transport
 
@@ -65,3 +65,8 @@ Sau khi được đánh thức, Muse phải tự kiểm tra và claim khi sẵn 
 6. Lặp với cả ba AI; nếu một VM không có hook tự wake thật hoặc không truy cập Vault trong hook, ghi rõ chưa đạt, không kết luận đã cài thành công.
 
 Kiểm thử tự động trong repository: npm test, npm run test:connector, npm run smoke, npm run test:ui. Test Python dùng mock/helper giả, HTTP loopback và clock giả; không truy cập Vault hoặc VM thật. Test trên Windows có Python: py -3 -m unittest discover -s connector -p test_*.py.
+
+
+## 5. Lưu ý Windows/Python 3.14
+
+Nếu test v1.4.1 báo SSLContext unknown error khi gọi HTTP loopback, cập nhật v1.4.2 rồi chạy lại `py -3 -m unittest discover -s connector -p test_*.py`. Transport local không cần TLS, không qua proxy; mọi remote HTTPS vẫn dùng TLS mặc định. Nếu lệnh `py -3 -c "import ssl; ssl.create_default_context(); print('TLS OK')"` vẫn lỗi, kiểm tra phiên bản Python/OpenSSL và môi trường SSL riêng; không tắt xác minh TLS hay thay key để khắc phục. Không thể kết luận nguyên nhân OpenSSL cụ thể chỉ từ log lỗi.

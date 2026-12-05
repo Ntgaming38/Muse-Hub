@@ -81,6 +81,21 @@ def decode(raw):
         raise ConnectorError('invalid_response')
     return result
 
+def direct_opener(base):
+    if urllib.parse.urlsplit(base).scheme == 'http':
+        # load_config permits HTTP only for loopback. Do not instantiate an
+        # unused HTTPSHandler (which eagerly initializes OpenSSL on Python 3.14)
+        # or send loopback credentials through a system-configured proxy.
+        opener = urllib.request.OpenerDirector()
+        for handler in (urllib.request.HTTPHandler(),
+                        urllib.request.HTTPDefaultErrorHandler(),
+                        NoRedirect(), urllib.request.HTTPErrorProcessor()):
+            opener.add_handler(handler)
+        return opener
+    # Remote requests use the normal verified TLS context and configured proxy.
+    # SSL initialization/certificate errors fail closed, never downgrade to HTTP.
+    return urllib.request.build_opener(NoRedirect())
+
 def call_direct(path, data, extra_headers):
     base, key = load_config()
     if path != '/health' and not key:
@@ -89,8 +104,7 @@ def call_direct(path, data, extra_headers):
     if path != '/health':
         headers['Authorization'] = 'Bearer ' + key
     req = urllib.request.Request(base + path, data=None if data is None else json.dumps(data).encode('utf-8'), headers=headers)
-    # Preserve standard proxy configuration and certificate verification.
-    with urllib.request.build_opener(NoRedirect()).open(req, timeout=TIMEOUT) as response:
+    with direct_opener(base).open(req, timeout=TIMEOUT) as response:
         return decode(response.read(MAX_RESPONSE + 1))
 
 def call_helper(helper, args, payload):

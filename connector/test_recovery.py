@@ -116,31 +116,41 @@ class HookTests(unittest.TestCase):
             result=hook.tick(agent,path,lambda:heartbeat(agent=agent),clock=lambda:self.now)
             self.assertTrue(result['wake']);self.assertEqual(result['agent'],agent)
 
+@contextlib.contextmanager
+def connector_env(values):
+    # Preserve SystemRoot, PATH, OpenSSL provider settings and other Windows
+    # runtime variables; isolate only connector configuration, not the OS.
+    with patch.dict(os.environ, {}, clear=False):
+        for key in ('MUSE_BRIDGE_URL','MUSE_AGENT_KEY','MUSE_CONNECTOR_HELPER','MUSE_EXPECTED_AGENT'):
+            os.environ.pop(key, None)
+        os.environ.update(values)
+        yield
+
 class ConnectorTests(unittest.TestCase):
     def test_vault_helper_works_without_env_key_or_agent_json(self):
         with tempfile.TemporaryDirectory() as td:
             p=Path(td)/'adapter.py'
             p.write_text("import json,os,sys\nassert 'MUSE_CONNECTOR_HELPER' not in os.environ\nassert 'MUSE_AGENT_KEY' not in os.environ\nprint(json.dumps({'command':sys.argv[1], 'payload':sys.stdin.read()}))\n")
-            with patch.dict(os.environ,{'MUSE_CONNECTOR_HELPER':str(p),'MUSE_AGENT_KEY':'not-forwarded'},clear=True):
+            with connector_env({'MUSE_CONNECTOR_HELPER':str(p),'MUSE_AGENT_KEY':'not-forwarded'}):
                 self.assertEqual(connector.request(['heartbeat'],io.StringIO(''))['command'],'heartbeat')
                 out=connector.request(['complete',A],io.StringIO('{"leaseToken":"test","text":"done"}'))
                 self.assertEqual(json.loads(out['payload'])['text'],'done')
                 out=connector.request(['file',A,B],io.StringIO('{"leaseToken":"test"}'))
                 self.assertEqual(json.loads(out['payload']),{'leaseToken':'test'})
     def test_expected_identity_blocks_mutation_before_claim(self):
-        with patch.dict(os.environ,{'MUSE_EXPECTED_AGENT':'muse-02'},clear=True), patch.object(connector,'call_direct',return_value={'agent':'muse-01'}) as call:
+        with connector_env({'MUSE_EXPECTED_AGENT':'muse-02'}), patch.object(connector,'call_direct',return_value={'agent':'muse-01'}) as call:
             with self.assertRaises(connector.ConnectorError) as exc:
                 connector.request(['claim'])
             self.assertEqual(str(exc.exception),'wrong_agent')
             call.assert_called_once_with('/v1/agent/heartbeat',None,{})
-        with patch.dict(os.environ,{'MUSE_EXPECTED_AGENT':'muse-02'},clear=True), patch.object(connector,'call_direct',side_effect=[{'agent':'muse-02'},{'task':None}]) as call:
+        with connector_env({'MUSE_EXPECTED_AGENT':'muse-02'}), patch.object(connector,'call_direct',side_effect=[{'agent':'muse-02'},{'task':None}]) as call:
             self.assertEqual(connector.request(['claim']),{'task':None})
             self.assertEqual(call.call_count,2)
     def test_helper_failure_never_discloses_stderr(self):
         with tempfile.TemporaryDirectory() as td:
             p=Path(td)/'adapter.py'
             p.write_text("import sys\nprint('private-secret-value',file=sys.stderr)\nsys.exit(1)\n")
-            with patch.dict(os.environ,{'MUSE_CONNECTOR_HELPER':str(p)},clear=True):
+            with connector_env({'MUSE_CONNECTOR_HELPER':str(p)}):
                 with self.assertRaises(connector.ConnectorError) as exc:
                     connector.request(['peek'],io.StringIO(''))
                 self.assertEqual(str(exc.exception),'helper_failed')
@@ -160,19 +170,33 @@ class ConnectorTests(unittest.TestCase):
         server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
         thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
         try:
-            with tempfile.TemporaryDirectory() as td, patch.object(Path,'home',return_value=Path(td)), patch.dict(os.environ,{'MUSE_BRIDGE_URL':'http://127.0.0.1:'+str(server.server_port),'MUSE_AGENT_KEY':'test-only','NO_PROXY':'127.0.0.1'},clear=True):
-                self.assertEqual(connector.request(['health']),{'ok':True})
-                self.assertEqual(connector.request(['heartbeat']),{'ok':True})
-                self.assertEqual(connector.request(['claim']),{'task':None})
-                import urllib.error
-                with self.assertRaises(urllib.error.HTTPError) as exc:
-                    connector.request(['peek'])
-                self.assertEqual(exc.exception.code,302)
+            with tempfile.TemporaryDirectory() as td, patch.object(Path,'home',return_value=Path(td)), connector_env({'MUSE_BRIDGE_URL':'http://127.0.0.1:'+str(server.server_port),'MUSE_AGENT_KEY':'test-only','NO_PROXY':'127.0.0.1'}):
+                with patch.object(connector.urllib.request.HTTPSHandler, '__init__', side_effect=RuntimeError('SSL initialization must not run for loopback HTTP')):
+                    self.assertEqual(connector.request(['health']),{'ok':True})
+                    self.assertEqual(connector.request(['heartbeat']),{'ok':True})
+                    self.assertEqual(connector.request(['claim']),{'task':None})
+                    import urllib.error
+                    with self.assertRaises(urllib.error.HTTPError) as exc:
+                        connector.request(['peek'])
+                    self.assertEqual(exc.exception.code,302)
             self.assertEqual(calls,[('GET','/health',None),('GET','/v1/agent/heartbeat','Bearer test-only'),('POST','/v1/agent/claim','Bearer test-only'),('GET','/v1/agent/peek','Bearer test-only')])
         finally:
             server.shutdown();server.server_close();thread.join()
+    def test_remote_https_does_not_fallback_when_ssl_initialization_fails(self):
+        import ssl
+        with tempfile.TemporaryDirectory() as td, patch.object(Path,'home',return_value=Path(td)), connector_env({'MUSE_BRIDGE_URL':'https://example.invalid','MUSE_AGENT_KEY':'test-only'}):
+            with patch.object(connector.urllib.request.HTTPSHandler,'__init__',side_effect=ssl.SSLError('simulated TLS initialization failure')):
+                with self.assertRaises(ssl.SSLError):
+                    connector.request(['heartbeat'])
+    def test_remote_https_uses_verified_tls_and_redirect_guard(self):
+        import ssl
+        opener=connector.direct_opener('https://example.invalid')
+        handler=next(h for h in opener.handlers if isinstance(h,connector.urllib.request.HTTPSHandler))
+        self.assertEqual(handler._context.verify_mode,ssl.CERT_REQUIRED)
+        self.assertTrue(handler._context.check_hostname)
+        self.assertTrue(any(isinstance(h,connector.NoRedirect) for h in opener.handlers))
     def test_remote_plain_http_is_rejected(self):
-        with tempfile.TemporaryDirectory() as td,patch.object(Path,'home',return_value=Path(td)),patch.dict(os.environ,{'MUSE_BRIDGE_URL':'http://example.invalid','MUSE_AGENT_KEY':'test'},clear=True):
+        with tempfile.TemporaryDirectory() as td,patch.object(Path,'home',return_value=Path(td)),connector_env({'MUSE_BRIDGE_URL':'http://example.invalid','MUSE_AGENT_KEY':'test'}):
             with self.assertRaises(connector.ConnectorError) as exc:
                 connector.request(['heartbeat'])
             self.assertEqual(str(exc.exception),'bridge_url_invalid')
