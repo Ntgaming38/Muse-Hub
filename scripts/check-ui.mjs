@@ -90,7 +90,7 @@ try{
   browser=spawn(executable,args,{stdio:['ignore','ignore','pipe'],windowsHide:true});
   browser.once('error',e=>{launchError=e;});
   browser.stderr.on('data',chunk=>{log=(log+chunk.toString()).slice(-2000);});
-  const port=await wait(()=>{if(launchError)throw launchError;const f=join(profile,'DevToolsActivePort');return existsSync(f)&&Number(readFileSync(f,'utf8').split('\n')[0]);},'DevTools port');
+  const port=await wait(()=>{if(launchError)throw launchError;const f=join(profile,'DevToolsActivePort');return existsSync(f)&&Number(readFileSync(f,'utf8').split('\n')[0]);},'DevTools port',30000);
   const page=await wait(async()=>{const r=await fetch('http://127.0.0.1:'+port+'/json/list');return (await r.json()).find(x=>x.type==='page');},'browser page');
   socket=new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((resolve,reject)=>{socket.addEventListener('open',resolve,{once:true});socket.addEventListener('error',reject,{once:true});});
@@ -166,7 +166,7 @@ try{
   await wait(()=>evaluate("document.getElementById('bulkDeleteDialog').open && !document.getElementById('bulkDeleteConfirm').disabled"),'selected delete confirmation');
   await screenshot('09-bulk-selected-confirmation');
   await click('#bulkDeleteConfirm');
-  await wait(()=>evaluate("!document.getElementById('bulkDeleteDialog').open && document.querySelectorAll('#kanbanBoard .kanban-task').length===1"),'selected deletion');
+  await wait(()=>evaluate("!document.getElementById('bulkDeleteDialog').open && document.querySelectorAll('#kanbanBoard .kanban-task').length===1 && !document.getElementById('deleteAllTasks').disabled"),'selected deletion');
   assert.equal(store.countConversations(),1);
   assert.equal(store.conversation(active).state,'active');
   await click('#deleteAllTasks');
